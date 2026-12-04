@@ -68,6 +68,13 @@
             <artifactId>spring-boot-starter-validation</artifactId>
         </dependency>
 
+        <!-- Lombok — boilerplate reduction for entities and DTO mapping -->
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <optional>true</optional>
+        </dependency>
+
         <!-- JJWT — JWT creation and parsing (HS256) -->
         <dependency>
             <groupId>io.jsonwebtoken</groupId>

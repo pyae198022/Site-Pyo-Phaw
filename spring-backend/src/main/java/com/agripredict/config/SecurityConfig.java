@@ -27,13 +27,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import java.util.Arrays;
 import java.util.List;
 
-/**
- * Stateless REST security configuration.
- *
- * <p>Bearer tokens are authenticated by {@link JwtAuthenticationFilter}.
- * Login (a {@code DaoAuthenticationProvider}/{@code AuthenticationManager})
- * is not implemented yet.</p>
- */
+
 @Configuration
 @EnableWebSecurity
 public class SecurityConfig {

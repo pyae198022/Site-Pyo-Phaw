@@ -48,6 +48,9 @@ backend/venv/
 *.sln
 *.sw?
 
+# Maven build output
+spring-backend/target/
+
 # ML models - stored externally (see model download mechanism)
 backend/models/
 

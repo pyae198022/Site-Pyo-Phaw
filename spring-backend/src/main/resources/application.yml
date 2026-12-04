@@ -1,0 +1,61 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: sait-pyo-phaw-backend
+
+  # PostgreSQL configuration using environment variables.
+  # Never hardcode credentials; supply AGRI_PREDICT_DB_URL,
+  # AGRI_PREDICT_DB_USERNAME and AGRI_PREDICT_DB_PASSWORD via the environment
+  # (or a .env loader) during local development.
+  datasource:
+    url: ${AGRI_PREDICT_DB_URL:jdbc:postgresql://localhost:5432/sait_pyo_phaw}
+    username: ${AGRI_PREDICT_DB_USERNAME:sait_pyo_phaw}
+    password: ${AGRI_PREDICT_DB_PASSWORD:}
+    hikari:
+      maximum-pool-size: 10
+
+  # Flyway — schema is managed exclusively by versioned migrations.
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: false
+    validate-on-migrate: true
+
+  # JPA — Hibernate never modifies the schema; Flyway is the source of truth.
+  # `validate` only checks that entity mappings match the migrated schema.
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+    defer-datasource-initialization: false
+
+# Actuator — only health endpoint exposed; no sensitive information.
+# Do not expose beans, mappings, env, or other sensitive endpoints.
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show: always
+
+# Logging configuration
+logging:
+  level:
+    root: INFO
+    org.springframework: INFO
+    com.agripredict: INFO
+
+# Application-specific configuration.
+# The JWT secret is REQUIRED for the main profile and intentionally has no
+# default. Supply AGRI_PREDICT_JWT_SECRET as a Base64 string that decodes to at
+# least 32 bytes. Never hardcode or commit real secrets.
+agripredict:
+  jwt:
+    secret: ${AGRI_PREDICT_JWT_SECRET}
+    expiration-minutes: ${AGRI_PREDICT_JWT_EXPIRATION_MINUTES:30}
+  cors:
+    allowed-origins: "${AGRI_PREDICT_CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:5174}"

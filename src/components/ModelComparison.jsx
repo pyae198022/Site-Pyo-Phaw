@@ -11,6 +11,8 @@ import PredictionForm, { DEFAULT_INPUTS } from './PredictionForm';
 import PageHeader, { InfoBanner, ResultsPlaceholder } from './PageHeader';
 import { getModelComparison, humanizeApiError } from '../services/apiService';
 import RocEvaluationSection from './RocEvaluationSection';
+import CropYieldEvaluationSection from './CropYieldEvaluationSection';
+import YieldLevelEvaluationSection from './YieldLevelEvaluationSection';
 
 const VARIANT_STYLE = {
   baseline: { color: '#dc2626', name: 'Baseline' },
@@ -376,6 +378,8 @@ export default function ModelComparison() {
           />
         )}
         {task === 'crop_type' && !loading && <RocEvaluationSection />}
+        {task === 'crop_yield' && !loading && <CropYieldEvaluationSection />}
+        {task === 'yield_level' && !loading && <YieldLevelEvaluationSection />}
       </div>
     </div>
   );

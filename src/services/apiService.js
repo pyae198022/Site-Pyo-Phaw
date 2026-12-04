@@ -1,10 +1,14 @@
 // ============================================================================
 // Agricultural Decision Support - Real API Service
-// All calls proxy to the FastAPI backend at /api (vite proxy -> :8000).
+//
+// Local development: calls use relative /api -> Vite dev proxy -> :8000.
+// Production (Vercel): uses VITE_API_BASE_URL env var -> Render FastAPI backend.
+//
 // No mock, random, or fabricated prediction logic exists here.
 // ============================================================================
 
-const API_BASE = '/api';
+const RAW_BASE = import.meta.env.VITE_API_BASE_URL;
+const API_BASE = RAW_BASE ? RAW_BASE.replace(/\/$/, '') : '/api';
 
 // ─── Real dataset/model vocabulary (matches backend schemas & trained data) ─
 
@@ -257,6 +261,28 @@ export function getDescriptiveMining() {
   return cachedGet(key, () => request(key));
 }
 
+// ─── Clustering Analysis ─────────────────────────────────────────────────────
+
+export function getClusteringOverview() {
+  const key = '/clustering/overview';
+  return cachedGet(key, () => request(key));
+}
+
+export function getClusteringOptimalK() {
+  const key = '/clustering/optimal-k';
+  return cachedGet(key, () => request(key));
+}
+
+export function getClusteringProfiles() {
+  const key = '/clustering/profiles';
+  return cachedGet(key, () => request(key));
+}
+
+export function getClusteringEvaluation() {
+  const key = '/clustering/evaluation';
+  return cachedGet(key, () => request(key));
+}
+
 // ─── Chapter 4 ROC / AUC Evaluation (Crop Type) ──────────────────────────────
 // Returns REAL per-class AUC + test support read from the Chapter 4 result files
 // and the real one-vs-rest ROC curve points recomputed from the deployed model
@@ -266,4 +292,47 @@ export function getRocEvaluation(variant = 'baseline') {
   const params = new URLSearchParams({ variant });
   const key = `/evaluation/roc?${params.toString()}`;
   return cachedGet(key, () => request(`/evaluation/roc?${params.toString()}`));
+}
+
+// ─── Crop Yield Evaluation (Actual vs Predicted / CV / Explainability) ────
+// Returns REAL data computed from the deployed crop_yield models on the held-out
+// 2023 test set. Unavailable variants are reported, never fabricated.
+
+export function getCropYieldActualVsPredicted(variant = 'feature_engineering') {
+  const params = new URLSearchParams({ variant });
+  const key = `/evaluation/crop-yield/actual-vs-predicted?${params.toString()}`;
+  return cachedGet(key, () => request(key));
+}
+
+export function getCropYieldCrossValidation() {
+  const key = '/evaluation/crop-yield/cross-validation';
+  return cachedGet(key, () => request(key));
+}
+
+export function getCropYieldFeatureImportance(variant = 'advanced') {
+  const params = new URLSearchParams({ variant });
+  const key = `/evaluation/crop-yield/feature-importance?${params.toString()}`;
+  return cachedGet(key, () => request(key));
+}
+
+// ─── Crop Yield Level Evaluation (binary ROC/AUC + 5-Fold Stratified CV) ────
+// Returns REAL binary ROC/AUC (2023 test set) and 5-Fold Stratified CV
+// (2012-2022 training data only) computed from the yield_level MLPs.
+// Baseline is guarded (target-leakage inputs) and reported unavailable.
+
+export function getYieldLevelRoc(variant = 'feature_engineering') {
+  const params = new URLSearchParams({ variant });
+  const key = `/evaluation/yield-level/roc?${params.toString()}`;
+  return cachedGet(key, () => request(key));
+}
+
+export function getYieldLevelRocAvailable() {
+  const key = '/evaluation/yield-level/roc/available';
+  return cachedGet(key, () => request(key));
+}
+
+export function getYieldLevelCrossValidation(randomSeed = 42, nSplits = 5) {
+  const params = new URLSearchParams({ random_seed: String(randomSeed), n_splits: String(nSplits) });
+  const key = `/evaluation/yield-level/cross-validation?${params.toString()}`;
+  return cachedGet(key, () => request(key));
 }

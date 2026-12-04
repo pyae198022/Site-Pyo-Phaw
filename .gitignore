@@ -22,6 +22,9 @@ dist-ssr
 backend/.env
 backend/.env.*
 
+# B2 connection test script (temporary)
+backend/test_b2_connection.py
+
 # Python
 __pycache__/
 *.pyc

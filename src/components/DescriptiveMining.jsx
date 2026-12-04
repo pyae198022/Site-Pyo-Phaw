@@ -1,13 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import {
   GitBranch, TrendingUp, Activity, AlertCircle,
-  Loader2, GitFork, Database, ListTree, ArrowRight,
+  Loader2, GitFork, Database, ListTree, ArrowRight, Layers3,
 } from 'lucide-react';
 import {
-  BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
+  BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell,
 } from 'recharts';
 import { getDescriptiveMining, humanizeApiError } from '../services/apiService';
 import PageHeader, { InfoBanner } from './PageHeader';
+import ClusteringSection from './ClusteringSection';
 
 const CHART_COLORS = ['#2d9f63', '#e5a03c', '#2563eb', '#8b5cf6', '#06b6d4', '#dc2626'];
 
@@ -16,6 +17,7 @@ const COMPONENT_TABS = [
   { id: 'association', label: 'Association Rule Mining', icon: GitBranch },
   { id: 'frequent', label: 'Frequent Pattern Mining', icon: ListTree },
   { id: 'sequential', label: 'Sequential Pattern Mining', icon: TrendingUp },
+  { id: 'clustering', label: 'Clustering Analysis', icon: Layers3 },
 ];
 
 function fmt(v, digits = 3) {
@@ -401,10 +403,6 @@ function SequentialSection({ sequential_patterns }) {
   );
 }
 
-function Cell({ fill: _fill }) {
-  return null;
-}
-
 // ─── Page ──────────────────────────────────────────────────────────────────
 
 export default function DescriptiveMining() {
@@ -430,7 +428,7 @@ export default function DescriptiveMining() {
       <PageHeader
         icon={GitBranch}
         title="Descriptive Mining"
-        subtitle="Correlation, association rules, frequent patterns, and sequential patterns."
+        subtitle="Correlation, clustering, association rules, frequent patterns, and sequential patterns."
         gradient="from-amber-500 to-orange-500"
       />
 
@@ -489,6 +487,7 @@ export default function DescriptiveMining() {
           {activeTab === 'association' && <AssociationSection association={data.association_rules} />}
           {activeTab === 'frequent' && <FrequentSection frequent_patterns={data.frequent_patterns} />}
           {activeTab === 'sequential' && <SequentialSection sequential_patterns={data.sequential_patterns} />}
+          {activeTab === 'clustering' && <ClusteringSection />}
         </>
       )}
     </div>

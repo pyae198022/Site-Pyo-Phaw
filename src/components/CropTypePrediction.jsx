@@ -81,7 +81,7 @@ export default function CropTypePrediction() {
             <p className="text-xs text-gray-400 mt-1">Running {modelVariant.replaceAll('_', ' ')} model</p>
           </div>
         )}
-        {result && !loading && <CropTypeResults result={result} />}
+          {result && !loading && <CropTypeResults result={result} inputs={inputs} />}
         {!result && !loading && (
           <ResultsPlaceholder
             title="No prediction yet"

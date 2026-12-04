@@ -1,0 +1,25 @@
+# Test-only configuration: use an isolated in-memory H2 database so the Spring
+# context and tests do not require a running PostgreSQL instance.
+# Flyway is disabled here; the real migrations are verified against PostgreSQL.
+spring:
+  datasource:
+    url: jdbc:h2:mem:sait_pyo_phaw_test;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    show-sql: false
+  flyway:
+    enabled: false
+
+# Test-only configuration. The secret below is a fixed, non-production Base64
+# value that decodes to 33 bytes (>= 32) purely so JWT wiring can be tested.
+# Never reuse this value outside tests.
+agripredict:
+  jwt:
+    secret: c2FpdC1weW8tcGhhdy10ZXN0LW9ubHktand0LWtleSEh
+    expiration-minutes: 30
+  cors:
+    allowed-origins: "http://localhost:5173,http://localhost:5174"

@@ -12,6 +12,7 @@ Does NOT:
 - Create fake predictions, metrics, confidence, or importances
 - Use hash/random encoding
 - Modify the trained artifacts
+- Support baseline or advanced variants (FEATURE_ENGINEERING only)
 """
 
 from __future__ import annotations
@@ -36,6 +37,20 @@ class PredictionError(Exception):
         super().__init__(message)
 
 
+VALID_VARIANTS = ("feature_engineering",)
+
+
+def _validate_variant(variant: str) -> None:
+    """Raise PredictionError if variant is not the supported FEATURE_ENGINEERING."""
+    if variant not in VALID_VARIANTS:
+        raise PredictionError(
+            f"Unsupported model variant: '{variant}'. "
+            f"Only '{VALID_VARIANTS[0]}' is supported. "
+            f"baseline and advanced are not available for user-facing predictions.",
+            status_code=400,
+        )
+
+
 class PredictionService:
     """
     Orchestrates: input -> preprocess -> predict -> format response.
@@ -47,14 +62,17 @@ class PredictionService:
     # ─── Public API methods ─────────────────────────────────────────────────
 
     def predict_crop_type(self, input_data: dict, variant: str) -> dict:
+        _validate_variant(variant)
         task_config = ALL_TASKS["crop_type"]
         return self._predict_classification(input_data, variant, task_config)
 
     def predict_yield_level(self, input_data: dict, variant: str) -> dict:
+        _validate_variant(variant)
         task_config = ALL_TASKS["yield_level"]
         return self._predict_classification(input_data, variant, task_config)
 
     def predict_crop_yield(self, input_data: dict, variant: str) -> dict:
+        _validate_variant(variant)
         task_config = ALL_TASKS["crop_yield"]
         return self._predict_regression(input_data, variant, task_config)
 
@@ -65,14 +83,16 @@ class PredictionService:
 
         Returns dict with keys: models, best_model, comparison_metrics.
         """
+        _validate_variant(VARIANT_IDS[0])  # Ensure only FEATURE_ENGINEERING variant is used
         if task_id not in ALL_TASKS:
             raise PredictionError(f"Unknown comparison task: {task_id}", status_code=400)
 
         task_config = ALL_TASKS[task_id]
+        # Only use the supported variant(s) from VARIANT_IDS
         results = []
         for variant in VARIANT_IDS:
             spec = get_variant_spec(task_id, variant)
-            if spec is None or spec.guarded:
+            if spec is None:
                 results.append({
                     "variant": variant,
                     "name": _variant_display_name(variant),

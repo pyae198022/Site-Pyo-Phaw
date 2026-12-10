@@ -13,24 +13,24 @@ import java.util.UUID;
 @Repository
 public interface FarmCropRepository extends JpaRepository<FarmCrop, UUID> {
 
-    List<FarmCrop> findByFarmIdOrderByCreatedAtDesc(UUID farmId);
+    List<FarmCrop> findByFarm_IdOrderByCreatedAtDesc(UUID farmId);
 
-    List<FarmCrop> findByFarmIdAndStatus(UUID farmId, FarmCropStatus status);
+    List<FarmCrop> findByFarm_IdAndStatus(UUID farmId, FarmCropStatus status);
 
-    List<FarmCrop> findByCropId(UUID cropId);
+    List<FarmCrop> findByCrop_Id(UUID cropId);
 
-    List<FarmCrop> findByCropIdAndStatus(UUID cropId, FarmCropStatus status);
+    List<FarmCrop> findByCrop_IdAndStatus(UUID cropId, FarmCropStatus status);
 
-    List<FarmCrop> findByCropVarietyIdAndCropId(UUID cropVarietyId, UUID cropId);
+    List<FarmCrop> findByCropVariety_IdAndCrop_Id(UUID cropVarietyId, UUID cropId);
 
-    List<FarmCrop> findByFarmIdAndCropId(UUID farmId, UUID cropId);
+    List<FarmCrop> findByFarm_IdAndCrop_Id(UUID farmId, UUID cropId);
 
-    Optional<FarmCrop> findByFarmIdAndCropIdAndStatus(
+    Optional<FarmCrop> findByFarm_IdAndCrop_IdAndStatus(
             UUID farmId, UUID cropId, FarmCropStatus status);
 
-    boolean existsByFarmIdAndCropId(UUID farmId, UUID cropId);
+    boolean existsByFarm_IdAndCrop_Id(UUID farmId, UUID cropId);
 
-    boolean existsByFarmIdAndCropIdAndStatus(
+    boolean existsByFarm_IdAndCrop_IdAndStatus(
             UUID farmId, UUID cropId, FarmCropStatus status);
 
     @Query("SELECT COUNT(f) > 0 FROM FarmCrop f WHERE f.farm.id = :farmId AND f.crop.id = :cropId AND f.sownAreaAcres >= :minArea")

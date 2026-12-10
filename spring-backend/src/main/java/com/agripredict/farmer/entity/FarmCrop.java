@@ -8,6 +8,7 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 @Entity
+@Table(name = "farm_crops")
 public class FarmCrop {
 
     @Id
@@ -54,6 +55,8 @@ public class FarmCrop {
         this.crop = crop;
         this.sownAreaAcres = sownAreaAcres;
         this.status = FarmCropStatus.PLANNED;
+        this.createdAt = Instant.now();
+        this.updatedAt = Instant.now();
     }
 
     public UUID getId() {

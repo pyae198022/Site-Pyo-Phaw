@@ -3,6 +3,7 @@ package com.agripredict.auth.security;
 import com.agripredict.user.entity.User;
 import com.agripredict.user.entity.UserRole;
 import com.agripredict.user.entity.UserStatus;
+import com.agripredict.farmer.repository.FarmerProfileRepository;
 import com.agripredict.user.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -26,8 +27,9 @@ class CustomUserDetailsServiceTest {
     private static final String EMAIL = "farmer@example.com";
 
     private final UserRepository userRepository = mock(UserRepository.class);
+    private final FarmerProfileRepository farmerProfileRepository = mock(FarmerProfileRepository.class);
     private final CustomUserDetailsService service =
-            new CustomUserDetailsService(userRepository);
+            new CustomUserDetailsService(userRepository, farmerProfileRepository);
 
     @Test
     void loadsUserByEmailCaseInsensitively() {

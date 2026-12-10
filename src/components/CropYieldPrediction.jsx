@@ -1,11 +1,13 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
-import { BarChart3, Zap, AlertCircle } from 'lucide-react';
+import { Wheat, Zap, AlertCircle } from 'lucide-react';
 import PredictionForm, { DEFAULT_INPUTS } from './PredictionForm';
 import CropYieldResults from './CropYieldResults';
 import PageHeader, { InfoBanner, ResultsPlaceholder } from './PageHeader';
 import {
   predictCropYield, predictYieldLevel, fetchHealth, humanizeApiError,
 } from '../services/apiService';
+import usePredictionDefaults from '../hooks/usePredictionDefaults';
+import { mergePredictionDefaults } from '../services/predictionDefaults';
 
 export default function CropYieldPrediction() {
   const [inputs, setInputs] = useState({ ...DEFAULT_INPUTS });
@@ -15,6 +17,11 @@ export default function CropYieldPrediction() {
   const [error, setError] = useState(null);
   const [availability, setAvailability] = useState(null);
   const resultsRef = useRef(null);
+  const farmDefaults = usePredictionDefaults();
+
+  useEffect(() => {
+    setInputs(prev => mergePredictionDefaults(prev, farmDefaults));
+  }, [farmDefaults]);
 
   useEffect(() => {
     fetchHealth()
@@ -52,15 +59,14 @@ export default function CropYieldPrediction() {
   return (
     <div className="page-shell-wide">
       <PageHeader
-        icon={BarChart3}
-        title="Crop Yield Prediction"
-        subtitle="Estimate production tonnage and whether yield is likely Low or High."
+        icon={Wheat}
+        title="Harvest estimate · အထွက်နှုန်းခန့်မှန်းချက်"
+        subtitle="Estimate how much you might harvest from your planted area."
         gradient="from-harvest-500 to-harvest-600"
       />
 
-      <InfoBanner icon={Zap} title="How it works" tone="harvest">
-        Select a crop and enter environmental conditions. Regression predicts yield in tons;
-        classification labels it Low or High. All values come from the backend.
+      <InfoBanner icon={Zap} title="A simple guide" tone="harvest">
+        Choose your crop and field conditions. The result is an estimate to help you plan, not a guaranteed harvest.
       </InfoBanner>
 
       {error && (
@@ -77,9 +83,11 @@ export default function CropYieldPrediction() {
         onPredict={handlePredict}
         loading={loading}
         showCropType={true}
-        taskLabel="Predict Yield"
+        taskLabel="See my harvest estimate"
         task="crop_yield"
         availability={availability}
+        hideVariants
+        farmDefaults={farmDefaults}
       />
 
       <div ref={resultsRef} aria-live="polite">
@@ -94,7 +102,7 @@ export default function CropYieldPrediction() {
         {!result && !loading && (
           <ResultsPlaceholder
             title="No yield estimate yet"
-            hint="Choose a crop and conditions above, then run Predict Yield. Production and yield level will show at full width below."
+            hint="Enter your crop and field details above, then tap the button to see your estimate."
           />
         )}
       </div>

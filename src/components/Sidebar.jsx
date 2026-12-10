@@ -1,93 +1,32 @@
 import React from 'react';
-import {
-  LayoutDashboard,
-  Sprout,
-  BarChart3,
-  GitCompare,
-  Leaf,
-  TrendingUp,
-  Database,
-  GitBranch,
-} from 'lucide-react';
+import { LayoutDashboard, Sprout, Wheat, History, Leaf } from 'lucide-react';
 
-const navGroups = [
-  {
-    label: 'Overview',
-    items: [
-      { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    ],
-  },
-  {
-    label: 'Predict',
-    items: [
-      { id: 'cropType', label: 'Crop Prediction', icon: Sprout },
-      { id: 'cropYield', label: 'Yield Prediction', icon: BarChart3 },
-      { id: 'comparison', label: 'Model Comparison', icon: GitCompare },
-    ],
-  },
-  {
-    label: 'Explore',
-    items: [
-      { id: 'historicalTrends', label: 'Historical Trends', icon: TrendingUp },
-      { id: 'dataStatistics', label: 'Data Statistics', icon: Database },
-      { id: 'descriptiveMining', label: 'Descriptive Mining', icon: GitBranch },
-    ],
-  },
+const items = [
+  { id: 'dashboard', label: 'Home', myanmar: 'ပင်မစာမျက်နှာ', icon: LayoutDashboard },
+  { id: 'cropType', label: 'Crop advice', myanmar: 'သီးနှံအကြံပြုချက်', icon: Sprout },
+  { id: 'cropYield', label: 'Harvest estimate', myanmar: 'အထွက်နှုန်းခန့်မှန်းချက်', icon: Wheat },
+  { id: 'predictionHistory', label: 'My estimates', myanmar: 'ယခင်ခန့်မှန်းချက်များ', icon: History },
 ];
 
 export default function Sidebar({ activePage, onNavigate }) {
   return (
-    <aside className="h-full flex flex-col bg-gradient-to-b from-forest-700 via-forest-800 to-forest-950 text-white">
-      <div className="px-5 py-6 border-b border-white/10">
+    <aside className="flex h-full flex-col bg-[#173d2f] text-white">
+      <div className="border-b border-white/10 px-5 py-6">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-harvest-400 to-harvest-600 flex items-center justify-center shadow-lg">
-            <Leaf size={22} className="text-white" aria-hidden="true" />
-          </div>
-          <div>
-            <h1 className="text-lg font-bold tracking-tight">Lal Yar Link</h1>
-            <p className="text-xs text-forest-200 font-medium">Decision Support System</p>
-          </div>
+          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#f0b849] text-[#173d2f]"><Leaf size={24} aria-hidden="true" /></div>
+          <div><h1 className="text-lg font-bold tracking-tight">Site Pyo Phaw</h1><p className="text-xs font-medium text-[#c8d9cf]">စိုက်ပျိုးရေးအကူအညီ</p></div>
         </div>
       </div>
-
-      <nav className="flex-1 px-3 py-5 overflow-y-auto space-y-5" aria-label="Main">
-        {navGroups.map((group) => (
-          <div key={group.label}>
-            <p className="text-[11px] font-semibold text-forest-300 uppercase tracking-wider px-3 mb-2">
-              {group.label}
-            </p>
-            <div className="space-y-1">
-              {group.items.map((item) => {
-                const Icon = item.icon;
-                const isActive = activePage === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => onNavigate(item.id)}
-                    aria-current={isActive ? 'page' : undefined}
-                    className={`sidebar-link w-full ${
-                      isActive ? 'sidebar-link-active' : 'sidebar-link-inactive'
-                    }`}
-                  >
-                    <Icon size={18} />
-                    <span>{item.label}</span>
-                    {isActive && (
-                      <span className="ml-auto w-1.5 h-1.5 rounded-full bg-harvest-500" />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        ))}
+      <nav className="flex-1 space-y-2 px-3 py-5" aria-label="Main">
+        <p className="px-3 pb-2 text-xs font-semibold text-[#b9cabe]">YOUR FARM · သင့်ခြံ</p>
+        {items.map(({ id, label, myanmar, icon: Icon }) => {
+          const active = activePage === id;
+          return <button key={id} type="button" onClick={() => onNavigate(id)} aria-current={active ? 'page' : undefined} className={`flex min-h-14 w-full items-center gap-3 rounded-xl px-3 text-left transition ${active ? 'bg-white font-semibold text-[#173d2f]' : 'text-white/85 hover:bg-white/10 hover:text-white'}`}>
+            <Icon size={20} /><span className="min-w-0"><span className="block text-sm">{label}</span><span className={`block text-[11px] ${active ? 'text-[#567160]' : 'text-white/55'}`}>{myanmar}</span></span>
+          </button>;
+        })}
       </nav>
-
-      <div className="px-4 py-4 border-t border-white/10">
-        <p className="text-[11px] text-forest-300 leading-relaxed">
-          Multi-model crop prediction and yield analysis for Myanmar agricultural data.
-        </p>
-      </div>
+      <div className="border-t border-white/10 px-5 py-4"><p className="text-xs leading-relaxed text-[#c8d9cf]">Weather, crop guidance and harvest estimates for farmers in Myanmar.</p><p className="mt-2 text-[11px] text-white/45">ရာသီဥတုနှင့် စိုက်ပျိုးရေးအကြံပြုချက်</p></div>
     </aside>
   );
 }

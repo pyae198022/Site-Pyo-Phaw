@@ -1,484 +1,172 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
-  Sprout, BarChart3, GitCompare, TrendingUp,
-  Droplets, MapPin,
-  ArrowRight, Leaf, Sun, Wheat, AlertCircle,
-  Database, GitBranch, X, Search,
+  ArrowRight, CloudRain, CloudSun, Droplets, LocateFixed, MapPin,
+  Sprout, Sun, Thermometer, Wind, Wheat, RefreshCw, AlertCircle,
 } from 'lucide-react';
-import { AreaChart, Area, ResponsiveContainer, XAxis, YAxis, Tooltip } from 'recharts';
-import {
-  getHistoricalTrends, getModelComparison, humanizeApiError,
-  REGIONS, SOIL_TYPES, WATER_SOURCES, CROP_TYPES,
-} from '../services/apiService';
 
-const CATALOGS = {
-  crops: {
-    title: 'Crop types',
-    items: CROP_TYPES,
-    icon: Sprout,
-    color: 'text-forest-600',
-    bg: 'bg-forest-50',
-  },
-  regions: {
-    title: 'Regions',
-    items: REGIONS,
-    icon: MapPin,
-    color: 'text-blue-600',
-    bg: 'bg-blue-50',
-  },
-  soils: {
-    title: 'Soil types',
-    items: SOIL_TYPES,
-    icon: Leaf,
-    color: 'text-soil-600',
-    bg: 'bg-soil-50',
-  },
-  water: {
-    title: 'Water sources',
-    items: WATER_SOURCES,
-    icon: Droplets,
-    color: 'text-cyan-600',
-    bg: 'bg-cyan-50',
-  },
+const WEATHER_URL = 'https://api.open-meteo.com/v1/forecast';
+const WEATHER_CODES = {
+  0: 'Clear sky', 1: 'Mostly clear', 2: 'Partly cloudy', 3: 'Cloudy',
+  45: 'Foggy', 48: 'Foggy', 51: 'Light drizzle', 53: 'Drizzle', 55: 'Heavy drizzle',
+  61: 'Light rain', 63: 'Rain', 65: 'Heavy rain', 71: 'Light snow', 73: 'Snow',
+  75: 'Heavy snow', 80: 'Rain showers', 81: 'Rain showers', 82: 'Heavy showers',
+  95: 'Thunderstorm', 96: 'Thunderstorm', 99: 'Strong thunderstorm',
 };
 
-const quickStats = [
-  { id: 'crops', label: 'Crop Types', getValue: () => CROP_TYPES.length, icon: Sprout, color: 'text-forest-600', bg: 'bg-forest-50' },
-  { id: 'regions', label: 'Regions', getValue: () => REGIONS.length, icon: MapPin, color: 'text-blue-600', bg: 'bg-blue-50' },
-  { id: 'soils', label: 'Soil Types', getValue: () => SOIL_TYPES.length, icon: Leaf, color: 'text-soil-600', bg: 'bg-soil-50' },
-  { id: 'water', label: 'Water Sources', getValue: () => WATER_SOURCES.length, icon: Droplets, color: 'text-cyan-600', bg: 'bg-cyan-50' },
-];
+function WeatherCard() {
+  const [weather, setWeather] = useState(null);
+  const [location, setLocation] = useState('Your farm location');
+  const [status, setStatus] = useState('idle');
+  const [message, setMessage] = useState('');
 
-const features = [
-  {
-    id: 'cropType',
-    title: 'Crop Type Prediction',
-    description: 'Predict the most suitable crop for your conditions using classification models',
-    icon: Sprout,
-    gradient: 'from-forest-500 to-earth-500',
-    tag: 'Classification',
-  },
-  {
-    id: 'cropYield',
-    title: 'Crop Yield Prediction',
-    description: 'Estimate production tonnage and yield levels using regression models',
-    icon: BarChart3,
-    gradient: 'from-harvest-500 to-harvest-600',
-    tag: 'Regression',
-  },
-  {
-    id: 'comparison',
-    title: 'Model Comparison',
-    description: 'Compare Baseline, Feature Engineering, and Advanced model performance side-by-side',
-    icon: GitCompare,
-    gradient: 'from-blue-500 to-indigo-500',
-    tag: 'Analytics',
-  },
-];
+  const loadWeather = async (coords) => {
+    setStatus('loading');
+    setMessage('');
+    try {
+      const query = new URLSearchParams({
+        latitude: String(coords.latitude), longitude: String(coords.longitude),
+        current: 'temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m',
+        daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max',
+        timezone: 'auto', forecast_days: '3',
+      });
+      const response = await fetch(`${WEATHER_URL}?${query}`);
+      if (!response.ok) throw new Error('Weather could not be loaded. Please try again.');
+      const data = await response.json();
+      setWeather(data);
+      setLocation('Current location');
+      setStatus('loaded');
+      localStorage.setItem('site-pyo-phaw-location', JSON.stringify(coords));
+    } catch (error) {
+      setMessage(error.message || 'Weather could not be loaded.');
+      setStatus('error');
+    }
+  };
 
-function CatalogModal({ catalog, onClose }) {
-  const [query, setQuery] = useState('');
+  const askForLocation = () => {
+    if (!navigator.geolocation) {
+      setStatus('error');
+      setMessage('Location is not available on this device.');
+      return;
+    }
+    setStatus('loading');
+    setMessage('Allow location access to see weather for your farm.');
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => loadWeather({ latitude: coords.latitude, longitude: coords.longitude }),
+      () => {
+        setStatus('error');
+        setMessage('Location access was not available. Allow it in your browser settings and try again.');
+      },
+      { enableHighAccuracy: false, timeout: 12000, maximumAge: 300000 },
+    );
+  };
 
   useEffect(() => {
-    const onKey = (e) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+    try {
+      const saved = JSON.parse(localStorage.getItem('site-pyo-phaw-location') || 'null');
+      if (saved?.latitude && saved?.longitude) loadWeather(saved);
+    } catch { /* Ignore invalid saved location. */ }
+  }, []);
 
-  if (!catalog) return null;
-  const Icon = catalog.icon;
-  const q = query.trim().toLowerCase();
-  const items = q
-    ? catalog.items.filter(item => item.toLowerCase().includes(q))
-    : catalog.items;
-  const compact = catalog.items.length <= 4;
+  const current = weather?.current;
+  const rain = current?.precipitation > 0 || (weather?.daily?.precipitation_probability_max?.[0] >= 60);
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center p-0 sm:p-6">
-      <button
-        type="button"
-        className="absolute inset-0 bg-forest-950/40 backdrop-blur-sm"
-        aria-label="Close list"
-        onClick={onClose}
-      />
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="catalog-title"
-        className="relative w-full sm:max-w-2xl max-h-[85vh] flex flex-col bg-white rounded-t-2xl sm:rounded-2xl shadow-xl"
-      >
-        <div className="flex items-center gap-3 px-5 py-4 border-b border-gray-100">
-          <div className={`w-10 h-10 rounded-xl ${catalog.bg} flex items-center justify-center`}>
-            <Icon size={20} className={catalog.color} />
+    <section className="overflow-hidden rounded-3xl bg-[#123b2c] text-white shadow-lg" aria-labelledby="weather-title">
+      <div className="grid lg:grid-cols-[1.2fr_0.8fr]">
+        <div className="p-6 sm:p-8">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <p className="text-sm font-semibold text-[#cde8ce]">ရာသီဥတု · WEATHER</p>
+              <h2 id="weather-title" className="mt-1 text-2xl font-bold">Today on your farm</h2>
+              <p className="mt-2 flex items-center gap-1.5 text-sm text-white/75"><MapPin size={15} />{location}</p>
+            </div>
+            {status === 'loaded' && <button type="button" onClick={askForLocation} className="rounded-xl p-2 text-white/80 hover:bg-white/10" aria-label="Refresh weather"><RefreshCw size={18} /></button>}
           </div>
-          <div className="min-w-0 flex-1">
-            <h2 id="catalog-title" className="text-base font-semibold text-gray-900">{catalog.title}</h2>
-            <p className="text-xs text-gray-500">{catalog.items.length} in the dataset</p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-2 rounded-lg text-gray-500 hover:bg-gray-100"
-            aria-label="Close"
-          >
-            <X size={18} />
-          </button>
-        </div>
 
-        {catalog.items.length > 6 && (
-          <div className="px-5 pt-4">
-            <label className="relative block">
-              <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-              <input
-                type="search"
-                value={query}
-                onChange={e => setQuery(e.target.value)}
-                placeholder={`Search ${catalog.title.toLowerCase()}…`}
-                className="w-full pl-9 pr-3 py-2.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-forest-400"
-              />
-            </label>
-          </div>
-        )}
-
-        <ul className={`overflow-y-auto p-4 ${compact ? 'grid grid-cols-1 gap-2' : 'grid sm:grid-cols-2 gap-2'}`}>
-          {items.map((item) => (
-            <li
-              key={item}
-              className="flex items-start gap-3 px-3 py-2.5 rounded-xl bg-gray-50 border border-gray-100 text-sm text-gray-800"
-            >
-              <span className="text-xs font-mono text-gray-400 w-5 shrink-0 pt-0.5">
-                {catalog.items.indexOf(item) + 1}
-              </span>
-              <span>{item}</span>
-            </li>
-          ))}
-          {items.length === 0 && (
-            <li className="col-span-full text-center text-sm text-gray-500 py-8">
-              No matches for “{query}”
-            </li>
+          {status === 'loaded' && current ? (
+            <>
+              <div className="mt-8 flex flex-wrap items-center gap-x-8 gap-y-5">
+                <div className="flex items-center gap-3">
+                  {current.is_day ? <Sun size={44} className="text-[#f4bd59]" /> : <CloudSun size={44} className="text-[#f4bd59]" />}
+                  <div><p className="text-5xl font-bold tracking-tight">{Math.round(current.temperature_2m)}°</p><p className="text-white/75">{WEATHER_CODES[current.weather_code] || 'Current conditions'}</p></div>
+                </div>
+                <div className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm text-white/85">
+                  <span className="flex items-center gap-2"><Thermometer size={16} />Feels {Math.round(current.apparent_temperature)}°</span>
+                  <span className="flex items-center gap-2"><Droplets size={16} />Humidity {current.relative_humidity_2m}%</span>
+                  <span className="flex items-center gap-2"><CloudRain size={16} />Rain {current.precipitation} mm</span>
+                  <span className="flex items-center gap-2"><Wind size={16} />Wind {Math.round(current.wind_speed_10m)} km/h</span>
+                </div>
+              </div>
+              <div className="mt-7 rounded-2xl bg-white/10 px-4 py-3 text-sm">
+                <span className="font-semibold text-[#f4d793]">Farm tip · </span>
+                {rain ? 'Rain may come today. Check your field drainage and postpone spraying.' : 'No heavy rain expected today. A good time to check soil moisture before watering.'}
+              </div>
+              <div className="mt-5 flex gap-3 overflow-x-auto pb-1">
+                {weather.daily.time.map((date, index) => (
+                  <div key={date} className="min-w-[100px] rounded-xl border border-white/15 px-3 py-2.5 text-center">
+                    <p className="text-xs text-white/65">{index === 0 ? 'Today' : new Date(`${date}T12:00:00`).toLocaleDateString('en', { weekday: 'short' })}</p>
+                    <p className="mt-1 text-sm font-semibold">{Math.round(weather.daily.temperature_2m_max[index])}° <span className="font-normal text-white/60">{Math.round(weather.daily.temperature_2m_min[index])}°</span></p>
+                    <p className="mt-1 text-[11px] text-white/65">Rain {weather.daily.precipitation_probability_max[index]}%</p>
+                  </div>
+                ))}
+              </div>
+              <p className="mt-3 text-[11px] text-white/45">Live forecast · Open-Meteo · {weather.timezone}</p>
+            </>
+          ) : (
+            <div className="mt-8 rounded-2xl border border-white/15 bg-white/5 p-5">
+              <div className="flex items-start gap-3">
+                {status === 'error' ? <AlertCircle className="mt-0.5 shrink-0 text-[#f4bd59]" size={21} /> : <CloudSun className="mt-0.5 shrink-0 text-[#f4bd59]" size={21} />}
+                <div><p className="font-semibold">{status === 'loading' ? 'Finding local weather…' : status === 'error' ? 'Could not get your weather' : 'See weather for your farm'}</p><p className="mt-1 max-w-lg text-sm leading-relaxed text-white/70">{message || 'Share your location to get today’s weather and a simple field tip. Your location stays on this device.'}</p></div>
+              </div>
+              <button type="button" onClick={askForLocation} disabled={status === 'loading'} className="mt-4 inline-flex min-h-12 items-center gap-2 rounded-xl bg-[#f3bd59] px-5 font-bold text-[#253622] hover:bg-[#ffd37e] disabled:opacity-60"><LocateFixed size={18} />{status === 'loading' ? 'Checking…' : 'Use my location'}</button>
+            </div>
           )}
-        </ul>
+        </div>
+        <div className="hidden lg:flex items-center justify-center bg-[radial-gradient(circle_at_50%_35%,rgba(243,189,89,.22),transparent_42%)] p-8" aria-hidden="true">
+          <div className="relative flex h-64 w-64 items-center justify-center rounded-full border border-white/10 bg-white/[0.03]"><div className="absolute h-48 w-48 rounded-full border border-white/10" /><div className="absolute h-32 w-32 rounded-full border border-white/10" /><Sun size={92} strokeWidth={1.1} className="text-[#f4bd59]" /><Sprout size={60} strokeWidth={1.3} className="absolute bottom-7 right-5 text-[#b7d7a4]" /></div>
+        </div>
       </div>
-    </div>
+    </section>
   );
 }
 
 export default function Dashboard({ onNavigate }) {
-  const [openCatalog, setOpenCatalog] = useState(null);
-  const [trendData, setTrendData] = useState([]);
-  const [trendState, setTrendState] = useState('loading'); // loading | loaded | error
-  const [trendError, setTrendError] = useState(null);
-  const [modelMetrics, setModelMetrics] = useState(null);
-  const [metricsState, setMetricsState] = useState('loading');
-
-  useEffect(() => {
-    let active = true;
-
-    // Historical trend (real backend data; shown as unavailable if not found).
-    getHistoricalTrends('Mandalay', 'Paddy')
-      .then(res => {
-        if (!active) return;
-        const years = res && Array.isArray(res.years) ? res.years : [];
-        const mapped = years.map((year, i) => ({
-          year,
-          yield: res.yields ? res.yields[i] : null,
-          rainfall: res.rainfall ? res.rainfall[i] : null,
-          temperature: res.temperatures ? res.temperatures[i] : null,
-          area: res.areas ? res.areas[i] : null,
-        })).filter(d => d.yield != null);
-        setTrendData(mapped);
-        setTrendState(mapped.length > 0 ? 'loaded' : 'error');
-        if (mapped.length === 0) setTrendError('No historical data available for this region/crop.');
-      })
-      .catch(e => {
-        if (!active) return;
-        setTrendState('error');
-        setTrendError(humanizeApiError(e));
-      });
-
-    // Real model metrics (from the compare endpoint for crop_type).
-    getModelComparison({
-      region: 'Mandalay', year: 2023, cropType: 'Paddy', sownAcre: 200,
-      soilType: SOIL_TYPES[0], avgTemperature: 28, totalRainfall: 1000,
-      avgHumidity: 80, waterSource: WATER_SOURCES[1], seedingSeason: 'Rainy',
-    }, 'crop_type')
-      .then(res => {
-        if (!active) return;
-        setModelMetrics(res);
-        setMetricsState('loaded');
-      })
-      .catch(() => {
-        if (!active) return;
-        setMetricsState('error');
-      });
-
-    return () => { active = false; };
-  }, []);
-
   return (
-    <div className="page-shell space-y-8">
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-forest-700 via-forest-800 to-earth-900 text-white p-6 sm:p-8">
-        <div className="absolute -right-8 -top-10 w-40 h-40 rounded-full bg-harvest-400/20 blur-2xl" aria-hidden="true" />
-        <div className="relative flex flex-col sm:flex-row sm:items-end sm:justify-between gap-5">
-          <div>
-            <div className="flex items-center gap-2 mb-2">
-              <Sun size={18} className="text-harvest-300" />
-              <span className="text-sm font-medium text-harvest-200">Welcome to Lal Yar Link</span>
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
-              Agricultural Decision Support
-            </h1>
-            <p className="text-forest-100 mt-2 max-w-lg text-sm leading-relaxed">
-              Predict crops, estimate yield, and explore historical patterns from real Myanmar agricultural data.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => onNavigate('cropType')}
-            className="inline-flex items-center gap-2 self-start px-6 py-3 rounded-xl font-semibold bg-white text-forest-800 shadow-md hover:bg-harvest-50 transition-all active:scale-[0.98]"
-          >
-            <Wheat size={18} />
-            Start prediction
-            <ArrowRight size={16} />
+    <div className="page-shell space-y-7 sm:space-y-9">
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-sm font-semibold text-forest-700">မင်္ဂလာပါ · MINGALABA</p>
+          <h1 className="mt-1 text-3xl font-bold tracking-tight text-gray-900 sm:text-4xl">Your farm, at a glance</h1>
+          <p className="mt-2 max-w-2xl text-base leading-relaxed text-gray-600">Easy weather updates and growing advice, all in one place.</p>
+        </div>
+        <span className="w-fit rounded-full bg-white px-4 py-2 text-sm font-medium text-gray-600 shadow-sm">စိုက်ပျိုးရေးအကူအညီ · Farmer support</span>
+      </header>
+
+      <WeatherCard />
+
+      <section aria-labelledby="farm-actions-title">
+        <div className="mb-4"><p className="text-sm font-semibold text-forest-700">သင့်အတွက် အကူအညီများ</p><h2 id="farm-actions-title" className="mt-1 text-xl font-bold text-gray-900">What would you like help with?</h2></div>
+        <div className="grid gap-4 md:grid-cols-2">
+          <button type="button" onClick={() => onNavigate('cropType')} className="group flex min-h-[180px] items-center gap-5 rounded-3xl border border-[#dcebd9] bg-[#f3f8ef] p-5 text-left transition hover:-translate-y-0.5 hover:shadow-md sm:p-7">
+            <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-[#dcebd9] text-forest-700"><Sprout size={32} /></span>
+            <span className="min-w-0 flex-1"><span className="block text-xl font-bold text-gray-900">What should I plant?</span><span className="mt-1 block text-sm text-gray-600">Get crop ideas for your soil and growing conditions.</span><span className="mt-4 inline-flex items-center gap-2 font-semibold text-forest-700">Find suitable crops <ArrowRight size={17} className="transition group-hover:translate-x-1" /></span></span>
+          </button>
+          <button type="button" onClick={() => onNavigate('cropYield')} className="group flex min-h-[180px] items-center gap-5 rounded-3xl border border-[#f0e3c8] bg-[#fff9ed] p-5 text-left transition hover:-translate-y-0.5 hover:shadow-md sm:p-7">
+            <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-[#f7e9c9] text-[#8c5b14]"><Wheat size={32} /></span>
+            <span className="min-w-0 flex-1"><span className="block text-xl font-bold text-gray-900">How much might I harvest?</span><span className="mt-1 block text-sm text-gray-600">Estimate your farm’s crop production before harvest.</span><span className="mt-4 inline-flex items-center gap-2 font-semibold text-[#8c5b14]">Estimate my harvest <ArrowRight size={17} className="transition group-hover:translate-x-1" /></span></span>
           </button>
         </div>
-      </div>
+      </section>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {quickStats.map((stat, i) => {
-          const Icon = stat.icon;
-          return (
-            <button
-              key={stat.id}
-              type="button"
-              onClick={() => setOpenCatalog(stat.id)}
-              className="glass-card p-4 sm:p-5 flex items-center gap-4 text-left hover:shadow-md hover:border-forest-200 transition-all"
-              style={{ animationDelay: `${i * 80}ms` }}
-            >
-              <div className={`w-11 h-11 rounded-xl ${stat.bg} flex items-center justify-center`}>
-                <Icon size={22} className={stat.color} />
-              </div>
-              <div>
-                <p className="text-2xl font-bold text-gray-900">{stat.getValue()}</p>
-                <p className="text-xs text-gray-500 font-medium">{stat.label}</p>
-                <p className="text-[11px] text-forest-600 mt-0.5">View all</p>
-              </div>
-            </button>
-          );
-        })}
-      </div>
-
-      <CatalogModal
-        key={openCatalog || 'closed'}
-        catalog={openCatalog ? CATALOGS[openCatalog] : null}
-        onClose={() => setOpenCatalog(null)}
-      />
-
-      <div>
-        <div className="flex items-end justify-between mb-4">
-          <div>
-            <p className="section-label mb-1">Predict</p>
-            <h2 className="text-lg font-semibold text-gray-800">Prediction modules</h2>
-          </div>
+      <section className="rounded-3xl border border-gray-200 bg-white p-5 sm:p-7">
+        <div className="flex items-start gap-4">
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-blue-50 text-blue-700"><MapPin size={24} /></span>
+          <div className="flex-1"><h2 className="font-bold text-gray-900">A little help getting started</h2><p className="mt-1 text-sm leading-relaxed text-gray-600">For a better crop or harvest estimate, add your farm’s location, soil, and planted area. You can ask someone you trust to help with setup.</p></div>
+          <button type="button" onClick={() => onNavigate('predictionHistory')} className="hidden shrink-0 items-center gap-1 text-sm font-semibold text-forest-700 sm:flex">My past estimates <ArrowRight size={16} /></button>
         </div>
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {features.map((feature) => {
-            const Icon = feature.icon;
-            return (
-              <button
-                key={feature.id}
-                type="button"
-                onClick={() => onNavigate(feature.id)}
-                className="glass-card p-6 text-left group hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300"
-              >
-                <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${feature.gradient} flex items-center justify-center mb-4 group-hover:scale-105 transition-transform`}>
-                  <Icon size={24} className="text-white" />
-                </div>
-                <h3 className="font-semibold text-gray-900">{feature.title}</h3>
-                <span className="inline-block text-xs font-medium px-2.5 py-1 rounded-full bg-forest-50 text-forest-700 mt-2 mb-3">
-                  {feature.tag}
-                </span>
-                <p className="text-sm text-gray-500 leading-relaxed">{feature.description}</p>
-                <div className="mt-4 flex items-center text-sm font-medium text-forest-600 group-hover:text-forest-700">
-                  Open module
-                  <ArrowRight size={14} className="ml-1.5 group-hover:translate-x-1 transition-transform" />
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      <div className="grid lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 glass-card p-6">
-          <div className="flex items-center justify-between mb-4">
-            <div>
-              <h3 className="font-semibold text-gray-900">Historical yield trend</h3>
-              <p className="text-xs text-gray-500">Paddy — Mandalay Region</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => onNavigate('historicalTrends')}
-              className="text-xs font-medium text-forest-600 hover:text-forest-800"
-            >
-              View all
-            </button>
-          </div>
-          {trendState === 'loaded' && trendData.length > 0 ? (
-            <div className="h-56">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={trendData}>
-                  <defs>
-                    <linearGradient id="yieldGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#2d9f63" stopOpacity={0.3} />
-                      <stop offset="95%" stopColor="#2d9f63" stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <XAxis dataKey="year" tick={{ fontSize: 11, fill: '#9ca3af' }} axisLine={false} tickLine={false} />
-                  <YAxis tick={{ fontSize: 11, fill: '#9ca3af' }} axisLine={false} tickLine={false} domain={['auto', 'auto']} />
-                  <Tooltip
-                    contentStyle={{
-                      borderRadius: '12px', border: '1px solid #e5e7eb',
-                      boxShadow: '0 4px 12px rgba(0,0,0,0.08)', fontSize: '12px',
-                    }}
-                  />
-                  <Area type="monotone" dataKey="yield" stroke="#2d9f63" strokeWidth={2.5}
-                    fill="url(#yieldGrad)" dot={{ r: 3, fill: '#2d9f63' }}
-                    activeDot={{ r: 5, fill: '#2d9f63', stroke: '#fff', strokeWidth: 2 }} name="Yield (tons/acre)" />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
-          ) : (
-            <div className="h-56 flex flex-col items-center justify-center text-center">
-              {trendState === 'loading' ? (
-                <>
-                  <div className="w-8 h-8 border-3 border-forest-200 border-t-forest-600 rounded-full animate-spin mb-3" />
-                  <p className="text-sm text-gray-500">Loading historical data...</p>
-                </>
-              ) : (
-                <>
-                  <AlertCircle size={26} className="text-amber-400 mb-2" />
-                  <p className="text-sm font-medium text-gray-600">Historical data unavailable</p>
-                  <p className="text-xs text-gray-400 mt-1 max-w-xs">{trendError}</p>
-                </>
-              )}
-            </div>
-          )}
-        </div>
-
-        <div className="glass-card p-6 flex flex-col gap-4">
-          <div className="flex items-center justify-between">
-            <h3 className="font-semibold text-gray-900">Model variants</h3>
-            <button
-              type="button"
-              onClick={() => onNavigate('comparison')}
-              className="text-xs font-medium text-forest-600 hover:text-forest-800"
-            >
-              Compare
-            </button>
-          </div>
-          <div className="space-y-3 flex-1">
-            {metricsState === 'loaded' && modelMetrics ? (
-              modelMetrics.models.map(m => (
-                <div key={m.variant} className="p-3 rounded-xl bg-gray-50 border border-gray-100">
-                  <div className="flex items-center gap-2 mb-1">
-                    <div className="w-2.5 h-2.5 rounded-full bg-forest-500" />
-                    <span className="text-sm font-semibold text-gray-800">{m.name}</span>
-                    <span className="ml-auto text-xs font-mono font-bold text-forest-600">
-                      {m.available && m.metrics ? `${(m.metrics.accuracy * 100).toFixed(1)}%` : 'Unavailable'}
-                    </span>
-                  </div>
-                  <p className="text-xs text-gray-500 ml-[18px]">
-                    {m.available ? 'Accuracy from backend' : m.error || 'Not available'}
-                  </p>
-                </div>
-              ))
-            ) : metricsState === 'error' ? (
-              <p className="text-xs text-gray-500">Model metrics could not be loaded from backend.</p>
-            ) : (
-              <div className="space-y-2">
-                <div className="skeleton h-16" />
-                <div className="skeleton h-16" />
-                <div className="skeleton h-16" />
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      <div>
-        <p className="section-label mb-1">Explore</p>
-        <h2 className="text-lg font-semibold text-gray-800 mb-4">Data & insights</h2>
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          <button
-            type="button"
-            onClick={() => onNavigate('historicalTrends')}
-            className="glass-card p-6 text-left group hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300"
-          >
-            <div className="flex items-center justify-between mb-4">
-              <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-cyan-500 to-blue-500 flex items-center justify-center group-hover:scale-105 transition-transform">
-                <TrendingUp size={24} className="text-white" />
-              </div>
-              {trendData.length > 1 ? (
-                <div className="w-24 h-10">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart data={trendData}>
-                      <defs>
-                        <linearGradient id="othersGrad" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="#0ea5e9" stopOpacity={0.3} />
-                          <stop offset="95%" stopColor="#0ea5e9" stopOpacity={0} />
-                        </linearGradient>
-                      </defs>
-                      <Area type="monotone" dataKey="yield" stroke="#0ea5e9" strokeWidth={2}
-                        fill="url(#othersGrad)" dot={false} isAnimationActive={false} />
-                    </AreaChart>
-                  </ResponsiveContainer>
-                </div>
-              ) : null}
-            </div>
-            <h3 className="font-semibold text-gray-900 mb-1">Historical yield trends</h3>
-            <p className="text-sm text-gray-500 leading-relaxed mb-4">Compare yield over years by region and crop.</p>
-            <div className="flex items-center text-sm font-medium text-cyan-600 group-hover:text-cyan-700">
-              View trends
-              <ArrowRight size={14} className="ml-1.5 group-hover:translate-x-1 transition-transform" />
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onNavigate('dataStatistics')}
-            className="glass-card p-6 text-left group hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300"
-          >
-            <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-500 flex items-center justify-center mb-4 group-hover:scale-105 transition-transform">
-              <Database size={24} className="text-white" />
-            </div>
-            <h3 className="font-semibold text-gray-900 mb-1">Data statistics</h3>
-            <p className="text-sm text-gray-500 leading-relaxed mb-4">Dataset ranges, distributions, and overview counts.</p>
-            <div className="flex items-center text-sm font-medium text-indigo-600 group-hover:text-indigo-700">
-              View statistics
-              <ArrowRight size={14} className="ml-1.5 group-hover:translate-x-1 transition-transform" />
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onNavigate('descriptiveMining')}
-            className="glass-card p-6 text-left group hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300"
-          >
-            <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-amber-500 to-orange-500 flex items-center justify-center mb-4 group-hover:scale-105 transition-transform">
-              <GitBranch size={24} className="text-white" />
-            </div>
-            <h3 className="font-semibold text-gray-900 mb-1">Descriptive mining</h3>
-            <p className="text-sm text-gray-500 leading-relaxed mb-4">Correlations, association rules, and sequential patterns.</p>
-            <div className="flex items-center text-sm font-medium text-amber-600 group-hover:text-amber-700">
-              View mining
-              <ArrowRight size={14} className="ml-1.5 group-hover:translate-x-1 transition-transform" />
-            </div>
-          </button>
-        </div>
-      </div>
+        <button type="button" onClick={() => onNavigate('predictionHistory')} className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl border border-gray-200 px-4 text-sm font-semibold text-gray-700 sm:hidden">My past estimates <ArrowRight size={16} /></button>
+      </section>
+      <p className="text-center text-xs text-gray-400">Site Pyo Phaw · စိုက်ပျိုးရေးအတွက် နေ့စဉ်အကူအညီ</p>
     </div>
   );
 }

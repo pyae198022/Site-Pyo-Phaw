@@ -1,11 +1,13 @@
 package com.agripredict.farmer.service;
 
+import com.agripredict.farmer.dto.WeatherObservationRequest;
 import com.agripredict.farmer.entity.WeatherDataClassification;
 import com.agripredict.farmer.entity.WeatherDataGranularity;
 import com.agripredict.farmer.entity.WeatherLocation;
 import com.agripredict.farmer.entity.WeatherRecord;
 import com.agripredict.farmer.entity.WeatherSource;
 import com.agripredict.farmer.provider.WeatherProvider;
+import com.agripredict.farmer.repository.FarmRepository;
 import com.agripredict.farmer.repository.WeatherRecordRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,31 +23,40 @@ public class WeatherServiceImpl implements WeatherService {
 
     private final WeatherRecordRepository weatherRecordRepository;
     private final WeatherProvider weatherProvider;
+    private final FarmRepository farmRepository;
 
-    public WeatherServiceImpl(WeatherRecordRepository weatherRecordRepository, WeatherProvider weatherProvider) {
+    public WeatherServiceImpl(WeatherRecordRepository weatherRecordRepository, WeatherProvider weatherProvider,
+                              FarmRepository farmRepository) {
         this.weatherRecordRepository = weatherRecordRepository;
         this.weatherProvider = weatherProvider;
+        this.farmRepository = farmRepository;
     }
 
     @Override
-    public WeatherRecord createManualObservation(UUID farmId, WeatherLocation locationMethod, Double latitude, Double longitude, Instant validTime) {
+    public WeatherRecord createManualObservation(UUID farmId, WeatherLocation locationMethod, WeatherObservationRequest request) {
         // Validate classification/source combination
         if (!validateClassificationSource(WeatherDataClassification.MANUAL_OBSERVATION, WeatherSource.MANUAL)) {
             throw new IllegalArgumentException("Invalid classification/source combination");
         }
+
+        Double latitude = request.getLatitude() != null ? request.getLatitude().doubleValue() : null;
+        Double longitude = request.getLongitude() != null ? request.getLongitude().doubleValue() : null;
 
         // Validate GPS coordinates
         if (!validateGpsCoordinates(WeatherLocation.MANUAL, latitude, longitude)) {
             throw new IllegalArgumentException("Invalid GPS coordinates for manual observation");
         }
 
+        Instant validTime = request.getValidTime();
+
         WeatherRecord record = new WeatherRecord();
-        record.setFarm(null); // Farm association handled at higher level
+        farmRepository.findById(farmId).ifPresent(record::setFarm);
         record.setLocationMethod(WeatherLocation.MANUAL);
         record.setLatitude(latitude);
         record.setLongitude(longitude);
+        applyWeatherValues(record, request);
         record.setValidTime(validTime);
-        record.setFetchedAt(Instant.now());
+        record.setFetchedAt(null);
         record.setObservationTime(validTime);
         record.setDataGranularity(WeatherDataGranularity.DAILY);
         record.setSource(WeatherSource.MANUAL);
@@ -57,12 +68,16 @@ public class WeatherServiceImpl implements WeatherService {
     }
 
     @Override
-    public WeatherRecord createManualCurrentEstimate(UUID farmId, WeatherLocation locationMethod, Double latitude, Double longitude, Instant validTime) {
+    public WeatherRecord createManualCurrentEstimate(UUID farmId, WeatherLocation locationMethod, WeatherObservationRequest request) {
         // Validate classification/source combination
         if (!validateClassificationSource(WeatherDataClassification.CURRENT_ESTIMATE, WeatherSource.OPEN_METEO)
                 && !validateClassificationSource(WeatherDataClassification.CURRENT_ESTIMATE, WeatherSource.MANUAL)) {
             throw new IllegalArgumentException("Invalid classification/source combination");
         }
+
+        Double latitude = request.getLatitude() != null ? request.getLatitude().doubleValue() : null;
+        Double longitude = request.getLongitude() != null ? request.getLongitude().doubleValue() : null;
+        Instant validTime = request.getValidTime() != null ? request.getValidTime() : Instant.now();
 
         // Validate GPS coordinates
         if (!validateGpsCoordinates(locationMethod, latitude, longitude)) {
@@ -70,19 +85,22 @@ public class WeatherServiceImpl implements WeatherService {
         }
 
         WeatherRecord record;
-        if (locationMethod == WeatherLocation.FARM_GPS) {
+        if (locationMethod == WeatherLocation.FARM_GPS && latitude != null && longitude != null) {
             // Use Open-Meteo provider for current estimate when GPS is available
             record = weatherProvider.getCurrentWeather(latitude, longitude, validTime);
             if (record != null) {
+                farmRepository.findById(farmId).ifPresent(record::setFarm);
                 return weatherRecordRepository.save(record);
             }
         }
 
         // Fallback: create manual current estimate
         record = new WeatherRecord();
+        farmRepository.findById(farmId).ifPresent(record::setFarm);
         record.setLocationMethod(locationMethod);
         record.setLatitude(latitude);
         record.setLongitude(longitude);
+        applyWeatherValues(record, request);
         record.setValidTime(validTime);
         record.setFetchedAt(null);
         record.setDataGranularity(WeatherDataGranularity.HOURLY);
@@ -94,25 +112,42 @@ public class WeatherServiceImpl implements WeatherService {
         return weatherRecordRepository.save(record);
     }
 
+    private void applyWeatherValues(WeatherRecord record, WeatherObservationRequest request) {
+        record.setTemperature(request.getTemperature());
+        record.setRelativeHumidity(request.getRelativeHumidity());
+        record.setPrecipitation(request.getPrecipitation());
+        record.setRain(request.getRain());
+        record.setWindSpeed(request.getWindSpeed());
+        record.setTimezone(request.getTimezone());
+        String code = request.getWeatherCode();
+        if (code != null && !code.isBlank()) {
+            try {
+                record.setWeatherCode(Integer.valueOf(code.trim()));
+            } catch (NumberFormatException ignored) {
+                // non-numeric weather code is informational only
+            }
+        }
+    }
+
     @Override
     public List<WeatherRecord> getWeatherRecordsByFarm(UUID farmId) {
-        return weatherRecordRepository.findByFarmIdOrderByCreatedAtDesc(farmId);
+        return weatherRecordRepository.findByFarm_IdOrderByCreatedAtDesc(farmId);
     }
 
     @Override
     public List<WeatherRecord> getWeatherRecordsByRegion(String region) {
-        return weatherRecordRepository.findByRegion(region);
+        return weatherRecordRepository.findByRegion_Name(region);
     }
 
     @Override
     public Optional<WeatherRecord> getLatestCurrentEstimate(UUID farmId) {
-        return weatherRecordRepository.findTopByFarmIdOrderByCreatedAtDesc(farmId);
+        return weatherRecordRepository.findTopByFarm_IdOrderByCreatedAtDesc(farmId);
     }
 
     @Override
     public List<WeatherRecord> getForecastRecords(UUID farmId) {
         // First try to get from repository
-        List<WeatherRecord> records = weatherRecordRepository.findByFarmIdAndClassification(farmId, WeatherDataClassification.FORECAST);
+        List<WeatherRecord> records = weatherRecordRepository.findByFarm_IdAndClassification(farmId, WeatherDataClassification.FORECAST);
         
         // If no forecasts exist, try to fetch from Open-Meteo provider
         if (records.isEmpty() && weatherProvider != null && weatherProvider.isAvailable()) {
@@ -125,7 +160,7 @@ public class WeatherServiceImpl implements WeatherService {
 
     @Override
     public List<WeatherRecord> getHistoricalModelRecords(UUID farmId) {
-        return weatherRecordRepository.findByFarmIdAndClassification(farmId, WeatherDataClassification.HISTORICAL_MODEL);
+        return weatherRecordRepository.findByFarm_IdAndClassification(farmId, WeatherDataClassification.HISTORICAL_MODEL);
     }
 
     @Override

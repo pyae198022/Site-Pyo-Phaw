@@ -37,7 +37,7 @@ public class FastApiMlPredictionClient implements MlPredictionClient {
         headers.setContentType(MediaType.APPLICATION_JSON);
         headers.setAccept(List.of(MediaType.APPLICATION_JSON));
 
-        HttpEntity<CropTypePredictionRequest> entity = new HttpEntity<>(request, headers);
+        HttpEntity<Map<String, Object>> entity = new HttpEntity<>(toSnakeCasePayload(request), headers);
 
         String url = properties.getServiceUrl() + "/predict/crop-type";
 
@@ -72,7 +72,7 @@ public class FastApiMlPredictionClient implements MlPredictionClient {
         headers.setContentType(MediaType.APPLICATION_JSON);
         headers.setAccept(List.of(MediaType.APPLICATION_JSON));
 
-        HttpEntity<YieldLevelPredictionRequest> entity = new HttpEntity<>(request, headers);
+        HttpEntity<Map<String, Object>> entity = new HttpEntity<>(toSnakeCasePayload(request), headers);
 
         String url = properties.getServiceUrl() + "/predict/yield-level";
 
@@ -107,7 +107,7 @@ public class FastApiMlPredictionClient implements MlPredictionClient {
         headers.setContentType(MediaType.APPLICATION_JSON);
         headers.setAccept(List.of(MediaType.APPLICATION_JSON));
 
-        HttpEntity<CropYieldPredictionRequest> entity = new HttpEntity<>(request, headers);
+        HttpEntity<Map<String, Object>> entity = new HttpEntity<>(toSnakeCasePayload(request), headers);
 
         String url = properties.getServiceUrl() + "/predict/crop-yield";
 
@@ -134,6 +134,26 @@ public class FastApiMlPredictionClient implements MlPredictionClient {
                     "ML service unavailable: " + e.getMessage()
             );
         }
+    }
+
+    /**
+     * The FastAPI ML service expects snake_case keys (see backend/app/schemas/agricultural.py),
+     * while the Spring-facing DTO contract is camelCase. Serialize accordingly.
+     */
+    private Map<String, Object> toSnakeCasePayload(AgriInputBase request) {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("region", request.getRegion());
+        payload.put("year", request.getYear());
+        payload.put("crop_type", request.getCropType());
+        payload.put("sown_acre", request.getSownAcre());
+        payload.put("soil_type", request.getSoilType());
+        payload.put("avg_temperature", request.getAvgTemperature());
+        payload.put("total_rainfall", request.getTotalRainfall());
+        payload.put("avg_humidity", request.getAvgHumidity());
+        payload.put("water_source", request.getWaterSource());
+        payload.put("seeding_season", request.getSeedingSeason());
+        payload.put("model_variant", request.getModelVariant());
+        return payload;
     }
 
     @Override

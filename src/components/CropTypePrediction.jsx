@@ -4,6 +4,8 @@ import PredictionForm, { DEFAULT_INPUTS } from './PredictionForm';
 import CropTypeResults from './CropTypeResults';
 import PageHeader, { InfoBanner, ResultsPlaceholder } from './PageHeader';
 import { predictCropType, fetchHealth, humanizeApiError } from '../services/apiService';
+import usePredictionDefaults from '../hooks/usePredictionDefaults';
+import { mergePredictionDefaults } from '../services/predictionDefaults';
 
 export default function CropTypePrediction() {
   const [inputs, setInputs] = useState({ ...DEFAULT_INPUTS });
@@ -13,6 +15,11 @@ export default function CropTypePrediction() {
   const [error, setError] = useState(null);
   const [availability, setAvailability] = useState(null);
   const resultsRef = useRef(null);
+  const farmDefaults = usePredictionDefaults();
+
+  useEffect(() => {
+    setInputs(prev => mergePredictionDefaults(prev, farmDefaults));
+  }, [farmDefaults]);
 
   useEffect(() => {
     fetchHealth()
@@ -45,14 +52,13 @@ export default function CropTypePrediction() {
     <div className="page-shell-wide">
       <PageHeader
         icon={Sprout}
-        title="Crop Type Prediction"
-        subtitle="Recommend the most suitable crop from soil, weather, and water conditions."
+        title="Crop advice · သင့်ဒေသအတွက် သင့်တော်သောသီးနှံ"
+        subtitle="Tell us about your field and we’ll suggest crops that may suit your growing conditions."
         gradient="from-forest-500 to-earth-500"
       />
 
-      <InfoBanner icon={Zap} title="How it works" tone="forest">
-        Enter regional conditions. The model uses soil type, water source, temperature,
-        rainfall, and humidity to recommend a crop with confidence scores and feature importance.
+      <InfoBanner icon={Zap} title="A simple guide" tone="forest">
+        Choose your location, soil and growing season. The recommendation is a guide based on available farm data.
       </InfoBanner>
 
       {error && (
@@ -68,9 +74,11 @@ export default function CropTypePrediction() {
         setModelVariant={setModelVariant}
         onPredict={handlePredict}
         loading={loading}
-        taskLabel="Predict Crop Type"
+        taskLabel="See crop suggestions"
         task="crop_type"
         availability={availability}
+        hideVariants
+        farmDefaults={farmDefaults}
       />
 
       <div ref={resultsRef} aria-live="polite">
@@ -85,7 +93,7 @@ export default function CropTypePrediction() {
         {!result && !loading && (
           <ResultsPlaceholder
             title="No prediction yet"
-            hint="Set conditions above, then run Predict Crop Type. Charts and recommendations will use the full width of this page."
+            hint="Choose your field conditions above, then tap the green button to see crop suggestions."
           />
         )}
       </div>

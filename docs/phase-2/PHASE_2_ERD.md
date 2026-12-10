@@ -47,6 +47,8 @@ erDiagram
         id UUID [PK]
         region_id UUID [FK] ∞→1 regions
         name VARCHAR(150)
+        name_mm VARCHAR(150)
+        source_pcode VARCHAR(20) [UNIQUE]
         status VARCHAR(20) CHECK(status IN ('ACTIVE', 'INACTIVE'))
         created_at TIMESTAMPTZ
         updated_at TIMESTAMPTZ

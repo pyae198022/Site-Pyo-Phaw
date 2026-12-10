@@ -27,9 +27,14 @@ import java.util.UUID;
 @Entity
 @Table(
         name = "townships",
-        uniqueConstraints = @UniqueConstraint(
-                name = "uq_townships_region_id_name",
-                columnNames = {"region_id", "name"}))
+        uniqueConstraints = {
+                @UniqueConstraint(
+                        name = "uq_townships_region_id_name",
+                        columnNames = {"region_id", "name"}),
+                @UniqueConstraint(
+                        name = "uq_townships_source_pcode",
+                        columnNames = {"source_pcode"})
+        })
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @ToString(exclude = "region")
 @EqualsAndHashCode(exclude = "region")
@@ -47,6 +52,12 @@ public class Township {
     @Column(name = "name", nullable = false, length = 150)
     private String name;
 
+    @Column(name = "name_mm", nullable = false, length = 150)
+    private String nameMm;
+
+    @Column(name = "source_pcode", nullable = false, length = 20)
+    private String sourcePcode;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 20)
     private TownshipStatus status = TownshipStatus.ACTIVE;
@@ -59,8 +70,10 @@ public class Township {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
-    public Township(Region region, String name) {
+    public Township(Region region, String name, String nameMm, String sourcePcode) {
         this.region = region;
         this.name = name;
+        this.nameMm = nameMm;
+        this.sourcePcode = sourcePcode;
     }
 }

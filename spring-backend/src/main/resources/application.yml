@@ -54,6 +54,10 @@ logging:
 # default. Supply AGRI_PREDICT_JWT_SECRET as a Base64 string that decodes to at
 # least 32 bytes. Never hardcode or commit real secrets.
 agripredict:
+  ml:
+    # Internal FastAPI ML service. All routes are mounted under /api
+    # (see backend/app/main.py: app.include_router(predict_router, prefix="/api")).
+    service-url: ${AGRI_PREDICT_ML_SERVICE_URL:http://localhost:8000/api}
   jwt:
     secret: ${AGRI_PREDICT_JWT_SECRET}
     expiration-minutes: ${AGRI_PREDICT_JWT_EXPIRATION_MINUTES:30}

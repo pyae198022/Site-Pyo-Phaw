@@ -1,0 +1,31 @@
+# PostgreSQL integration-test profile.
+#
+# This profile must only ever point at the dedicated test database
+# `sait_pyo_phaw_test`. Credentials are supplied through the environment and
+# are never stored in this file. The `PostgresTestGuardInitializer` and the
+# Flyway migration strategy both abort startup if the resolved datasource does
+# not target exactly that database and role, before any migration can run.
+spring:
+  datasource:
+    url: ${AGRI_TEST_DB_URL}
+    username: ${AGRI_TEST_DB_USERNAME}
+    password: ${AGRI_TEST_DB_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 5
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+  flyway:
+    enabled: true
+    baseline-on-migrate: false
+    validate-on-migrate: true
+    clean-disabled: true
+
+agripredict:
+  jwt:
+    secret: ${AGRI_TEST_JWT_SECRET}
+    expiration-minutes: 60
+  cors:
+    allowed-origins: "http://localhost:5173,http://localhost:5174"

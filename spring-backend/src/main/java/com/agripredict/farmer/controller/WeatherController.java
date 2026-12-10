@@ -1,29 +1,57 @@
 package com.agripredict.farmer.controller;
 
+import com.agripredict.auth.security.CustomUserDetails;
 import com.agripredict.farmer.dto.WeatherObservationRequest;
 import com.agripredict.farmer.dto.WeatherObservationResponse;
+import com.agripredict.farmer.entity.Farm;
 import com.agripredict.farmer.entity.WeatherLocation;
 import com.agripredict.farmer.entity.WeatherRecord;
+import com.agripredict.farmer.repository.FarmRepository;
 import com.agripredict.farmer.service.WeatherService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/v1/weather")
 public class WeatherController {
 
     private final WeatherService weatherService;
+    private final FarmRepository farmRepository;
 
-    public WeatherController(WeatherService weatherService) {
+    public WeatherController(WeatherService weatherService, FarmRepository farmRepository) {
         this.weatherService = weatherService;
+        this.farmRepository = farmRepository;
+    }
+
+    private UUID getFarmerProfileId(CustomUserDetails principal) {
+        UUID farmerProfileId = principal.getFarmerProfileId();
+        if (farmerProfileId == null) {
+            throw new org.springframework.security.access.AccessDeniedException(
+                    "Farmer profile not found for authenticated user");
+        }
+        return farmerProfileId;
+    }
+
+    private List<UUID> getFarmerFarmIds(CustomUserDetails principal) {
+        UUID farmerProfileId = getFarmerProfileId(principal);
+        List<Farm> farms = farmRepository.findByFarmerId(farmerProfileId);
+        if (farms.isEmpty()) {
+            throw new org.springframework.security.access.AccessDeniedException(
+                    "No farms found for authenticated farmer");
+        }
+        return farms.stream().map(Farm::getId).collect(Collectors.toList());
+    }
+
+    private UUID getPrimaryFarmId(CustomUserDetails principal) {
+        return getFarmerFarmIds(principal).get(0);
     }
 
     /**
@@ -33,19 +61,15 @@ public class WeatherController {
      */
     @PostMapping("/observations")
     public ResponseEntity<WeatherObservationResponse> createObservation(
-            @AuthenticationPrincipal UserDetails principal,
+            @AuthenticationPrincipal CustomUserDetails principal,
             @Valid @RequestBody WeatherObservationRequest request) {
 
-        UUID farmerId = ((com.agripredict.auth.security.CustomUserDetails) principal).getId();
+        UUID farmId = getPrimaryFarmId(principal);
 
-        double latitude = request.getLatitude() != null ? request.getLatitude().doubleValue() : null;
-        double longitude = request.getLongitude() != null ? request.getLongitude().doubleValue() : null;
         WeatherRecord record = weatherService.createManualObservation(
-                farmerId,
+                farmId,
                 WeatherLocation.FARM_GPS,
-                latitude,
-                longitude,
-                request.getValidTime());
+                request);
 
         return ResponseEntity
                 .status(HttpStatus.CREATED)
@@ -60,19 +84,15 @@ public class WeatherController {
      */
     @PostMapping("/current-estimates")
     public ResponseEntity<WeatherObservationResponse> createCurrentEstimate(
-            @AuthenticationPrincipal UserDetails principal,
+            @AuthenticationPrincipal CustomUserDetails principal,
             @Valid @RequestBody WeatherObservationRequest request) {
 
-        UUID farmerId = ((com.agripredict.auth.security.CustomUserDetails) principal).getId();
+        UUID farmId = getPrimaryFarmId(principal);
 
-        double latitude = request.getLatitude() != null ? request.getLatitude().doubleValue() : null;
-        double longitude = request.getLongitude() != null ? request.getLongitude().doubleValue() : null;
         WeatherRecord record = weatherService.createManualCurrentEstimate(
-                farmerId,
+                farmId,
                 WeatherLocation.FARM_GPS,
-                latitude,
-                longitude,
-                request.getValidTime());
+                request);
 
         return ResponseEntity
                 .status(HttpStatus.CREATED)
@@ -84,11 +104,13 @@ public class WeatherController {
      */
     @GetMapping("/farm")
     public ResponseEntity<List<WeatherObservationResponse>> getByFarm(
-            @AuthenticationPrincipal UserDetails principal) {
+            @AuthenticationPrincipal CustomUserDetails principal) {
 
-        UUID farmerId = ((com.agripredict.auth.security.CustomUserDetails) principal).getId();
+        List<UUID> farmIds = getFarmerFarmIds(principal);
 
-        List<WeatherRecord> records = weatherService.getWeatherRecordsByFarm(farmerId);
+        List<WeatherRecord> records = farmIds.stream()
+                .flatMap(farmId -> weatherService.getWeatherRecordsByFarm(farmId).stream())
+                .collect(Collectors.toList());
 
         return ResponseEntity.ok(
                 records.stream()
@@ -103,17 +125,17 @@ public class WeatherController {
      */
     @GetMapping("/region")
     public ResponseEntity<List<WeatherObservationResponse>> getByRegion(
-            @AuthenticationPrincipal UserDetails principal,
+            @AuthenticationPrincipal CustomUserDetails principal,
             @RequestParam String region) {
 
-        UUID farmerId = ((com.agripredict.auth.security.CustomUserDetails) principal).getId();
+        List<UUID> farmIds = getFarmerFarmIds(principal);
 
         List<WeatherRecord> records = weatherService.getWeatherRecordsByRegion(region);
 
         // Filter to only show records from the farmer's farms
         return ResponseEntity.ok(
                 records.stream()
-                        .filter(r -> farmerId.equals(r.getFarm().getId()))
+                        .filter(r -> farmIds.contains(r.getFarm().getId()))
                         .map(WeatherObservationResponse::from)
                         .toList()
         );
@@ -124,11 +146,11 @@ public class WeatherController {
      */
     @GetMapping("/farm/latest-current-estimate")
     public ResponseEntity<WeatherObservationResponse> getLatestCurrentEstimate(
-            @AuthenticationPrincipal UserDetails principal) {
+            @AuthenticationPrincipal CustomUserDetails principal) {
 
-        UUID farmerId = ((com.agripredict.auth.security.CustomUserDetails) principal).getId();
+        UUID farmId = getPrimaryFarmId(principal);
 
-        Optional<WeatherRecord> record = weatherService.getLatestCurrentEstimate(farmerId);
+        Optional<WeatherRecord> record = weatherService.getLatestCurrentEstimate(farmId);
 
         return record.map(value -> ResponseEntity.ok(
                 WeatherObservationResponse.from(value)))
@@ -140,11 +162,13 @@ public class WeatherController {
      */
     @GetMapping("/forecasts")
     public ResponseEntity<List<WeatherObservationResponse>> getForecasts(
-            @AuthenticationPrincipal UserDetails principal) {
+            @AuthenticationPrincipal CustomUserDetails principal) {
 
-        UUID farmerId = ((com.agripredict.auth.security.CustomUserDetails) principal).getId();
+        List<UUID> farmIds = getFarmerFarmIds(principal);
 
-        List<WeatherRecord> records = weatherService.getForecastRecords(farmerId);
+        List<WeatherRecord> records = farmIds.stream()
+                .flatMap(farmId -> weatherService.getForecastRecords(farmId).stream())
+                .collect(Collectors.toList());
 
         return ResponseEntity.ok(
                 records.stream()
@@ -158,11 +182,13 @@ public class WeatherController {
      */
     @GetMapping("/historical")
     public ResponseEntity<List<WeatherObservationResponse>> getHistoricalRecords(
-            @AuthenticationPrincipal UserDetails principal) {
+            @AuthenticationPrincipal CustomUserDetails principal) {
 
-        UUID farmerId = ((com.agripredict.auth.security.CustomUserDetails) principal).getId();
+        List<UUID> farmIds = getFarmerFarmIds(principal);
 
-        List<WeatherRecord> records = weatherService.getHistoricalModelRecords(farmerId);
+        List<WeatherRecord> records = farmIds.stream()
+                .flatMap(farmId -> weatherService.getHistoricalModelRecords(farmId).stream())
+                .collect(Collectors.toList());
 
         return ResponseEntity.ok(
                 records.stream()

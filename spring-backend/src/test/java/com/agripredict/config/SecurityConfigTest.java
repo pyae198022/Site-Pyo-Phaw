@@ -117,10 +117,10 @@ class SecurityConfigTest {
 
     @Test
     void otherApiEndpointsRequireAuthentication() throws Exception {
-        mockMvc.perform(get("/api/v1/farms"))
+        mockMvc.perform(get("/api/v1/other/ping"))
                 .andExpect(status().isUnauthorized());
 
-        mockMvc.perform(get("/api/v1/farms").with(authenticatedAs("FARMER")))
+        mockMvc.perform(get("/api/v1/other/ping").with(authenticatedAs("FARMER")))
                 .andExpect(status().isNotFound());
     }
 
@@ -164,7 +164,8 @@ class SecurityConfigTest {
 
     @Test
     void sessionPolicyIsStateless() throws Exception {
-        MvcResult result = mockMvc.perform(get("/api/v1/farms").with(authenticatedAs("FARMER")))
+        MvcResult result = mockMvc.perform(
+                        get("/api/v1/other/ping").with(authenticatedAs("FARMER")))
                 .andReturn();
 
         assertThat(result.getRequest().getSession(false)).isNull();

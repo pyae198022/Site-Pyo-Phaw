@@ -3,36 +3,48 @@ import Sidebar from './components/Sidebar';
 import Dashboard from './components/Dashboard';
 import CropTypePrediction from './components/CropTypePrediction';
 import CropYieldPrediction from './components/CropYieldPrediction';
-import ModelComparison from './components/ModelComparison';
-import HistoricalTrends from './components/HistoricalTrends';
-import DataStatistics from './components/DataStatistics';
-import DescriptiveMining from './components/DescriptiveMining';
+import PredictionHistory from './components/PredictionHistory';
 import { Menu, X } from 'lucide-react';
+import LoginPage from './pages/LoginPage';
+import RegisterPage from './pages/RegisterPage';
+import { useAuth } from './context/AuthContext';
+import ProfileCompletion from './components/onboarding/ProfileCompletion';
+import FirstFarm from './components/onboarding/FirstFarm';
 
 const PAGES = {
   dashboard: 'dashboard',
   cropType: 'cropType',
   cropYield: 'cropYield',
-  comparison: 'comparison',
-  historicalTrends: 'historicalTrends',
-  dataStatistics: 'dataStatistics',
-  descriptiveMining: 'descriptiveMining',
+  predictionHistory: 'predictionHistory',
+  cropCategories: 'cropCategories',
+  officialCrops: 'officialCrops',
+  cropVarieties: 'cropVarieties',
+  farmCropManagement: 'farmCropManagement',
+  profileCompletion: 'profileCompletion',
+  firstFarm: 'firstFarm',
+  login: 'login',
+  register: 'register',
 };
 
 const PAGE_META = {
-  dashboard: { title: 'Dashboard', crumb: 'Overview' },
-  cropType: { title: 'Crop Prediction', crumb: 'Predict' },
-  cropYield: { title: 'Yield Prediction', crumb: 'Predict' },
-  comparison: { title: 'Model Comparison', crumb: 'Predict' },
-  historicalTrends: { title: 'Historical Trends', crumb: 'Explore' },
-  dataStatistics: { title: 'Data Statistics', crumb: 'Explore' },
-  descriptiveMining: { title: 'Descriptive Mining', crumb: 'Explore' },
+  dashboard: { title: 'Home · ပင်မစာမျက်နှာ', crumb: 'Your farm' },
+  cropType: { title: 'Crop advice · သီးနှံအကြံပြုချက်', crumb: 'Get advice' },
+  cropYield: { title: 'Harvest estimate · အထွက်နှုန်း', crumb: 'Plan ahead' },
+  predictionHistory: { title: 'My estimates · ယခင်ခန့်မှန်းချက်များ', crumb: 'Your activity' },
+  cropCategories: { title: 'Crop Categories', crumb: 'Manage' },
+  officialCrops: { title: 'Official Crops', crumb: 'Manage' },
+  cropVarieties: { title: 'Crop Varieties', crumb: 'Manage' },
+  farmCropManagement: { title: 'Farm Crop Mgmt', crumb: 'Manage' },
+  profileCompletion: { title: 'Complete Profile', crumb: 'Onboarding' },
+  firstFarm: { title: 'Register First Farm', crumb: 'Onboarding' },
 };
 
 function App() {
   const [activePage, setActivePage] = useState(PAGES.dashboard);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [onboardingChecked, setOnboardingChecked] = useState(false);
   const mainRef = useRef(null);
+  const { user, token, isAuthenticated, logout } = useAuth();
 
   const navigate = (page) => {
     setActivePage(page);
@@ -51,6 +63,60 @@ function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  const checkOnboardingState = async () => {
+    if (!token) return;
+    try {
+      const profileRes = await fetch('/api/v1/farmer/profile', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      let hasProfile = false;
+      if (profileRes.ok) {
+        const profile = await profileRes.json();
+        hasProfile = !!profile?.id;
+      } else if (profileRes.status === 401) {
+        logout();
+        return;
+      }
+
+      let hasFarms = false;
+      if (hasProfile) {
+        const farmsRes = await fetch('/api/v1/farms', {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (farmsRes.ok) {
+          const farms = await farmsRes.json();
+          hasFarms = Array.isArray(farms) && farms.length > 0;
+        } else if (farmsRes.status === 401) {
+          logout();
+          return;
+        }
+      }
+
+      if (!hasProfile) {
+        setActivePage(PAGES.profileCompletion);
+      } else if (!hasFarms) {
+        setActivePage(PAGES.firstFarm);
+      } else {
+        setActivePage(PAGES.dashboard);
+      }
+    } catch (_err) {
+      // Keep current page on transient network errors.
+    } finally {
+      setOnboardingChecked(true);
+    }
+  };
+
+  useEffect(() => {
+    if (isAuthenticated && token) {
+      checkOnboardingState();
+    } else {
+      setOnboardingChecked(false);
+      setActivePage(PAGES.login);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAuthenticated, token]);
+
   const renderPage = () => {
     switch (activePage) {
       case PAGES.dashboard:
@@ -59,20 +125,29 @@ function App() {
         return <CropTypePrediction />;
       case PAGES.cropYield:
         return <CropYieldPrediction />;
-      case PAGES.comparison:
-        return <ModelComparison />;
-      case PAGES.historicalTrends:
-        return <HistoricalTrends onNavigate={navigate} />;
-      case PAGES.dataStatistics:
-        return <DataStatistics />;
-      case PAGES.descriptiveMining:
-        return <DescriptiveMining />;
+      case PAGES.predictionHistory:
+        return <PredictionHistory />;
+      case PAGES.profileCompletion:
+        return <ProfileCompletion onComplete={() => checkOnboardingState()} />;
+      case PAGES.firstFarm:
+        return <FirstFarm onComplete={() => checkOnboardingState()} />;
       default:
         return <Dashboard onNavigate={navigate} />;
     }
   };
 
   const meta = PAGE_META[activePage] || PAGE_META.dashboard;
+
+  if (!isAuthenticated) {
+    if (activePage === PAGES.register) {
+      return <RegisterPage onNavigate={navigate} />;
+    }
+    return <LoginPage onNavigate={navigate} />;
+  }
+
+  if (!onboardingChecked) {
+    return <div className="min-h-screen flex items-center justify-center">Loading...</div>;
+  }
 
   return (
     <div className="flex h-screen overflow-hidden bg-[#f4f6f1]">
@@ -124,7 +199,18 @@ function App() {
             </p>
             <h2 className="text-sm font-semibold text-gray-800">{meta.title}</h2>
           </div>
-          <p className="text-xs text-gray-400">Lal Yar Link · Decision Support</p>
+          <div>
+              <p className="text-xs text-gray-400">Site Pyo Phaw · Farmer support</p>
+            <button
+              type="button"
+              onClick={() => logout()}
+              className="ml-4 px-3 py-1 rounded-xs text-xs font-medium text-forest-600 hover:text-forest-800 transition-colors"
+              aria-label="Sign out"
+            >
+              Sign out
+            </button>
+          </div>
+          <div className="w-10" />
         </header>
 
         <main

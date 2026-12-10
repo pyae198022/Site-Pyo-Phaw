@@ -35,6 +35,7 @@ public class CropVarietyService {
         }
 
         CropVariety variety = new CropVariety();
+        variety.setId(UUID.randomUUID());
         variety.setCropId(request.getCropId());
         variety.setName(request.getName());
         variety.setDescription(request.getDescription());
@@ -52,8 +53,8 @@ public class CropVarietyService {
         CropVariety existing = varietyRepository.findById(id)
                 .orElseThrow(() -> new EntityNotFoundException("Variety with id " + id + " not found"));
 
-        if (!request.getCropId().equals(id)) {
-            throw new IllegalArgumentException("cropId must not be changed. Requested: " + request.getCropId() + ", Variety ID: " + id);
+        if (!request.getCropId().equals(existing.getCropId())) {
+            throw new IllegalArgumentException("cropId must not be changed. Requested: " + request.getCropId() + ", Variety Crop ID: " + existing.getCropId());
         }
 
         if (varietyRepository.existsByCropIdAndNameIgnoreCaseAndIdNot(request.getCropId(), request.getName(), id)) {

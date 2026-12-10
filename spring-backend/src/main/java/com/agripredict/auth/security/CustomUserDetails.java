@@ -13,13 +13,19 @@ import java.util.UUID;
 public class CustomUserDetails implements UserDetails {
 
     private final UUID id;
+    private final UUID farmerProfileId;
     private final String email;
     private final String passwordHash;
     private final String role;
     private final boolean enabled;
 
     public CustomUserDetails(User user) {
+        this(user, null);
+    }
+
+    public CustomUserDetails(User user, UUID farmerProfileId) {
         this.id = user.getId();
+        this.farmerProfileId = farmerProfileId;
         this.email = user.getEmail();
         this.passwordHash = user.getPasswordHash();
         this.role = user.getRole().name();
@@ -29,6 +35,10 @@ public class CustomUserDetails implements UserDetails {
 
     public UUID getId() {
         return id;
+    }
+
+    public UUID getFarmerProfileId() {
+        return farmerProfileId;
     }
 
     @Override

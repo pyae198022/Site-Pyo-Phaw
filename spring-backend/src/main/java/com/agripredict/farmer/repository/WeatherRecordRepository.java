@@ -15,23 +15,23 @@ import java.util.UUID;
 @Repository
 public interface WeatherRecordRepository extends JpaRepository<WeatherRecord, UUID> {
 
-    List<WeatherRecord> findByFarmIdOrderByCreatedAtDesc(UUID farmId);
+    List<WeatherRecord> findByFarm_IdOrderByCreatedAtDesc(UUID farmId);
 
-    List<WeatherRecord> findByRegion(String region);
+    List<WeatherRecord> findByRegion_Name(String region);
 
     List<WeatherRecord> findByLocationMethod(WeatherLocation locationMethod);
 
     List<WeatherRecord> findBySourceAndDataGranularityOrderByCreatedAtDesc(
             WeatherSource source, WeatherDataGranularity granularity);
 
-    Optional<WeatherRecord> findTopByFarmIdOrderByCreatedAtDesc(UUID farmId);
+    Optional<WeatherRecord> findTopByFarm_IdOrderByCreatedAtDesc(UUID farmId);
 
-    List<WeatherRecord> findByFarmIdAndLocationMethod(
+    List<WeatherRecord> findByFarm_IdAndLocationMethod(
             UUID farmId, WeatherLocation locationMethod);
 
-    List<WeatherRecord> findByRegionAndLocationMethod(
+    List<WeatherRecord> findByRegion_NameAndLocationMethod(
             String region, WeatherLocation locationMethod);
 
-    List<WeatherRecord> findByFarmIdAndClassification(
+    List<WeatherRecord> findByFarm_IdAndClassification(
             UUID farmId, WeatherDataClassification classification);
 }

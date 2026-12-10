@@ -1,17 +1,3 @@
-"""
-Central model configuration and variant registry.
-
-Single source of truth for:
-- Model variant naming (backend <-> frontend)
-- Model artifact paths per task x variant
-- Feature lists per task x variant (matching the REAL trained artifacts)
-- Expected categorical/numeric columns per variant
-- Which variants are guarded (require inputs not obtainable from a user)
-
-The generated artifacts are the source of truth: the feature lists below match
-exactly the ``features`` metadata recorded in ``models/model_registry.json``.
-"""
-
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -25,18 +11,14 @@ MODELS_ROOT = Path(__file__).resolve().parent.parent.parent / "models"
 
 # ─── Variant definitions ─────────────────────────────────────────────────────
 
-VARIANT_IDS = ("baseline", "feature_engineering", "advanced")
+VARIANT_IDS = ("feature_engineering",)
 
 VARIANT_DISPLAY_NAMES = {
-    "baseline": "Baseline Model",
     "feature_engineering": "Feature Engineering",
-    "advanced": "Advanced-Association",
 }
 
 VARIANT_DESCRIPTIONS = {
-    "baseline": "Raw unscaled data with original features",
     "feature_engineering": "Optimized selected features with scaling",
-    "advanced": "Apriori rule-based interaction features (Soil x Water, etc.)",
 }
 
 
@@ -133,24 +115,16 @@ INPUT_KEYS = [
     "seeding_season",
 ]
 
+
 # ─── Crop Type ──────────────────────────────────────────────────────────────
 
+# FEATURE_ENGINEERING is the only supported variant for crop_type
 CROP_TYPE_TASK = TaskConfig(
     task_id="crop_type",
     target_column="Crop_Type",
     model_type="classification",
     artifact_subdir="crop_type",
     variants={
-        "baseline": VariantSpec(
-            variant="baseline",
-            features=[
-                "Region", "Soil_Type", "Water_Source",
-                "Avg_Temperature", "Total_Rainfall", "Avg_Humidity",
-                "Year", "Sown_Acre",
-            ],
-            categorical=["Region", "Soil_Type", "Water_Source"],
-            numeric=["Avg_Temperature", "Total_Rainfall", "Avg_Humidity", "Year", "Sown_Acre"],
-        ),
         "feature_engineering": VariantSpec(
             variant="feature_engineering",
             features=[
@@ -161,100 +135,43 @@ CROP_TYPE_TASK = TaskConfig(
             categorical=["Region", "Soil_Type", "Water_Source"],
             numeric=["Log_Sown_Acre", "Log_Total_Rainfall", "Avg_Temperature", "Avg_Humidity", "Year"],
         ),
-        # No advanced crop-type model exists in the project.
-        "advanced": VariantSpec(
-            variant="advanced",
-            features=[],
-            guarded=True,
-            guarded_reason="No advanced crop-type model exists in the project.",
-        ),
     },
 )
 
+
 # ─── Yield Level ────────────────────────────────────────────────────────────
 
+# FEATURE_ENGINEERING is the only supported non-guarded variant for yield_level
 YIELD_LEVEL_TASK = TaskConfig(
     task_id="yield_level",
     target_column="Yield_Level",
     model_type="classification",
     artifact_subdir="yield_level",
     variants={
-        "baseline": VariantSpec(
-            variant="baseline",
-            features=[
-                "Region", "Year", "Crop_Type", "Sown_Acre",
-                "Harvested_Acre", "Production_Ton",
-                "Fertilizer_Import_Value(USD)",
-                "Avg_Temperature", "Total_Rainfall", "Myanmar_GDP_USD",
-                "Soil_Type", "Seeding_Season", "Water_Source", "Avg_Humidity",
-            ],
-            # get_dummies expands all categoricals; numeric includes raw cols.
-            guarded=True,
-            guarded_reason=(
-                "Baseline yield-level requires Harvested_Acre and Production_Ton "
-                "(target-leakage yield-outputs) which cannot be supplied by a "
-                "predicting user; guarded to avoid fabricating inputs."
-            ),
-        ),
         "feature_engineering": VariantSpec(
             variant="feature_engineering",
             features=_EXISTING_FEATURES,
             categorical=_EXISTING_CATEGORICAL,
             numeric=["Year", "Sown_Acre", "Avg_Temperature", "Total_Rainfall", "Avg_Humidity"],
         ),
-        "advanced": VariantSpec(
-            variant="advanced",
-            features=_EXISTING_FEATURES + ASSOCIATION_FEATURES + SEQUENCE_FEATURES,
-            categorical=_EXISTING_CATEGORICAL,
-            numeric=["Year", "Sown_Acre", "Avg_Temperature", "Total_Rainfall", "Avg_Humidity"]
-            + ASSOCIATION_FEATURES + SEQUENCE_FEATURES,
-            exports_feature_importance=False,  # MLP has no native importances
-        ),
     },
 )
 
+
 # ─── Crop Yield ─────────────────────────────────────────────────────────────
 
+# FEATURE_ENGINEERING is the only supported non-guarded variant for crop_yield
 CROP_YIELD_TASK = TaskConfig(
     task_id="crop_yield",
     target_column="Crop_Yield",
     model_type="regression",
     artifact_subdir="crop_yield",
     variants={
-        "baseline": VariantSpec(
-            variant="baseline",
-            features=[
-                "Crop_Type", "Sown_Acre", "Harvested_Acre", "Production_Ton",
-                "Fertilizer_Import_Value(USD)", "Avg_Temperature",
-                "Total_Rainfall", "Myanmar_GDP_USD", "Soil_Type",
-                "Seeding_Season", "Water_Source", "Avg_Humidity",
-            ],
-            categorical=["Crop_Type", "Soil_Type", "Seeding_Season", "Water_Source"],
-            numeric=[
-                "Sown_Acre", "Harvested_Acre", "Production_Ton",
-                "Fertilizer_Import_Value(USD)", "Avg_Temperature",
-                "Total_Rainfall", "Myanmar_GDP_USD", "Avg_Humidity",
-            ],
-            guarded=True,
-            guarded_reason=(
-                "Baseline crop-yield requires Harvested_Acre and Production_Ton "
-                "(target-leakage features where Crop_Yield = Production_Ton / "
-                "Harvested_Acre), which a user predicting yield cannot supply. "
-                "Guarded to avoid fabricating inputs."
-            ),
-        ),
         "feature_engineering": VariantSpec(
             variant="feature_engineering",
             features=_EXISTING_FEATURES,
             categorical=_EXISTING_CATEGORICAL,
             numeric=_EXISTING_NUMERIC,
-        ),
-        "advanced": VariantSpec(
-            variant="advanced",
-            features=_EXISTING_FEATURES + ASSOCIATION_FEATURES + SEQUENCE_FEATURES,
-            categorical=_EXISTING_CATEGORICAL,
-            numeric=["Year", "Sown_Acre", "Avg_Temperature", "Total_Rainfall", "Avg_Humidity"]
-            + ASSOCIATION_FEATURES + SEQUENCE_FEATURES,
         ),
     },
 )

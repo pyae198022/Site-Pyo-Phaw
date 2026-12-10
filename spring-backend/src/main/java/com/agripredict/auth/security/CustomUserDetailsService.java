@@ -1,5 +1,7 @@
 package com.agripredict.auth.security;
 
+import com.agripredict.farmer.entity.FarmerProfile;
+import com.agripredict.farmer.repository.FarmerProfileRepository;
 import com.agripredict.user.repository.UserRepository;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -12,9 +14,12 @@ import java.util.UUID;
 public class CustomUserDetailsService implements UserDetailsService {
 
     private final UserRepository userRepository;
+    private final FarmerProfileRepository farmerProfileRepository;
 
-    public CustomUserDetailsService(UserRepository userRepository) {
+    public CustomUserDetailsService(UserRepository userRepository,
+                                    FarmerProfileRepository farmerProfileRepository) {
         this.userRepository = userRepository;
+        this.farmerProfileRepository = farmerProfileRepository;
     }
 
     @Override
@@ -24,7 +29,11 @@ public class CustomUserDetailsService implements UserDetailsService {
         }
 
         return userRepository.findByEmailIgnoreCase(email)
-                .map(CustomUserDetails::new)
+                .map(user -> new CustomUserDetails(
+                        user,
+                        farmerProfileRepository.findByUserId(user.getId())
+                                .map(FarmerProfile::getId)
+                                .orElse(null)))
                 .orElseThrow(() -> new UsernameNotFoundException("User not found"));
     }
 
@@ -34,7 +43,11 @@ public class CustomUserDetailsService implements UserDetailsService {
         }
 
         return userRepository.findById(id)
-                .map(CustomUserDetails::new)
+                .map(user -> new CustomUserDetails(
+                        user,
+                        farmerProfileRepository.findByUserId(user.getId())
+                                .map(FarmerProfile::getId)
+                                .orElse(null)))
                 .orElseThrow(() -> new UsernameNotFoundException("User not found"));
     }
 }

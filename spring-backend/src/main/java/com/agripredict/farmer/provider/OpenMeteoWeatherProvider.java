@@ -10,6 +10,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.util.UriComponentsBuilder;
 
@@ -63,10 +65,13 @@ public class OpenMeteoWeatherProvider implements WeatherProvider {
             Map<String, String> params = new LinkedHashMap<>();
             params.put("latitude", Double.toString(latitude));
             params.put("longitude", Double.toString(longitude));
-            params.put("current_weather", "temperature_2m,relative_humidity_2m,precipitation,rain,weather_code,wind_speed_10m");
+            params.put("current_weather", "true");
             params.put("timezone", "Asia/Yangon");
 
+            MultiValueMap<String, String> queryParams = new LinkedMultiValueMap<>();
+            params.forEach(queryParams::add);
             URI uri = UriComponentsBuilder.fromHttpUrl(OPEN_METEO_CURRENT_URL)
+                    .queryParams(queryParams)
                     .build()
                     .toUri();
 
@@ -86,10 +91,11 @@ public class OpenMeteoWeatherProvider implements WeatherProvider {
             record.setLatitude(latitude);
             record.setLongitude(longitude);
             record.setTemperature(BigDecimal.valueOf(temperature));
+            // current_weather endpoint does not provide these fields; preserve unknown as null.
             record.setRelativeHumidity(null);
-            record.setPrecipitation(BigDecimal.ZERO);
-            record.setRain(BigDecimal.ZERO);
-            record.setWindSpeed(BigDecimal.ZERO);
+            record.setPrecipitation(null);
+            record.setRain(null);
+            record.setWindSpeed(null);
             record.setWeatherCode(weatherCode);
             record.setTimezone("Asia/Yangon");
             record.setDataGranularity(WeatherDataGranularity.HOURLY);
@@ -116,7 +122,10 @@ public class OpenMeteoWeatherProvider implements WeatherProvider {
             params.put("hourly", "temperature_2m,relative_humidity_2m,precipitation,rain,weather_code,wind_speed_10m");
             params.put("timezone", "Asia/Yangon");
 
+            MultiValueMap<String, String> queryParams = new LinkedMultiValueMap<>();
+            params.forEach(queryParams::add);
             URI uri = UriComponentsBuilder.fromHttpUrl(OPEN_METEO_CURRENT_URL)
+                    .queryParams(queryParams)
                     .build()
                     .toUri();
 
@@ -147,15 +156,20 @@ public class OpenMeteoWeatherProvider implements WeatherProvider {
             int weatherCode = weatherCodes != null && closestIndex < weatherCodes.size()
                     ? weatherCodes.get(closestIndex) : 0;
 
+            List<Double> humidity = (List<Double>) hourly.get("relative_humidity_2m");
+            List<Double> precipitation = (List<Double>) hourly.get("precipitation");
+            List<Double> rain = (List<Double>) hourly.get("rain");
+            List<Double> windSpeed = (List<Double>) hourly.get("wind_speed_10m");
+
             WeatherRecord record = new WeatherRecord();
             record.setLocationMethod(WeatherLocation.UNKNOWN);
             record.setLatitude(latitude);
             record.setLongitude(longitude);
             record.setTemperature(BigDecimal.valueOf(temperature));
-            record.setRelativeHumidity(null);
-            record.setPrecipitation(BigDecimal.ZERO);
-            record.setRain(BigDecimal.ZERO);
-            record.setWindSpeed(BigDecimal.ZERO);
+            record.setRelativeHumidity(valueAt(humidity, closestIndex));
+            record.setPrecipitation(valueAt(precipitation, closestIndex));
+            record.setRain(valueAt(rain, closestIndex));
+            record.setWindSpeed(valueAt(windSpeed, closestIndex));
             record.setWeatherCode(weatherCode);
             record.setTimezone("Asia/Yangon");
             record.setDataGranularity(WeatherDataGranularity.HOURLY);
@@ -187,5 +201,12 @@ public class OpenMeteoWeatherProvider implements WeatherProvider {
             }
         }
         return closestIndex;
+    }
+
+    private static BigDecimal valueAt(List<Double> values, int index) {
+        if (values == null || index < 0 || index >= values.size() || values.get(index) == null) {
+            return null;
+        }
+        return BigDecimal.valueOf(values.get(index));
     }
 }

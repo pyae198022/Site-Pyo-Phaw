@@ -38,25 +38,26 @@ Create migration files in `src/main/resources/db/migration/`:
 - [ ] `V8__farm_crops.sql` — Create `farm_crops` table; FK to `farms` and `crops`; no `crop_type` column; `crop_variety_id` optional (nullable); composite FK `(crop_variety_id, crop_id) → crop_varieties(id, crop_id)` only (no separate simple variety FK); status CHECK; sown_area CHECK
 - [ ] `V9__predictions.sql` — Create `predictions` table; `farmer_id` NOT NULL FK→`farmer_profiles` (RESTRICT); FK to `farms` (SET NULL); status CHECK; `UNIQUE (farmer_id, idempotency_key)`; input_snapshot/result_snapshot JSONB
 - [ ] `V10__indexes.sql` — Add remaining performance indexes only (B-tree); do NOT create FK-referenced UNIQUE constraints here (they belong in V6/V7)
-- [ ] `V11__myanmar_location_seeds.sql` — Insert 15 region records; township-to-region mapping data (optional, essential master data only)
+- [ ] `V11__myanmar_location_seeds.sql` — Insert the 15 region records only
 - [ ] `V12__crop_category_seeds.sql` — Insert standard crop categories (optional)
 - [ ] `V13__official_crop_seeds.sql` — Insert official crop records (optional)
-- [ ] `V14__crop_variety_seeds.sql` — Insert crop variety records for sample official crops (optional)
+- [ ] `V14__myanmar_township_reference_data.sql` — Add `name_mm`/`source_pcode`; seed 356 active townships with deterministic UUIDv5 IDs; require empty table
+- [ ] `V15__crop_variety_seeds.sql` — Insert crop variety records for sample official crops (optional)
 
 **Migration Guidelines**:
 - Do NOT insert demo users, farms, or predictions
-- Only essential master data (15 regions, category definitions)
-- Each migration must be idempotent (use `CREATE TABLE IF NOT EXISTS`, `INSERT ... ON CONFLICT DO NOTHING`)
+- Only essential master data (15 regions, 356 active townships, category definitions)
+- Each schema migration must be safe/idempotent where possible (`CREATE TABLE IF NOT EXISTS`, `INSERT ... ON CONFLICT DO NOTHING`); V14 instead guards on an empty `townships` table and aborts rather than overwriting data
 - Migrations must be reversible only via re-application, not automatic drop
 
 ### 3. Seed Data
 
 - [ ] Region seeds: 15 Myanmar States/Regions/Naypyidaw
-- [ ] Township seeds: Map townships to regions (from verified dataset)
+- [ ] Township seeds: Map 356 active townships to the 15 project regions (V14, from the approved verified dataset)
 - [ ] Crop category seeds: Standard categories (e.g., "Food Crops", "Cash Crops", "Vegetables", "Fruits")
 - [ ] Do NOT insert: demo farmers, farms, or predictions
-- [ ] Seed data must be idempotent using valid natural conflict keys: townships `ON CONFLICT (region_id, name) DO NOTHING`; regions/categories by their unique natural key
-- [ ] Verify dataset license before using actual Myanmar location data
+- [ ] Seed data must be idempotent using valid natural conflict keys: regions/categories by their unique natural key; township V14 additionally requires an empty `townships` table and unique `source_pcode`
+- [ ] Verify dataset license before using actual Myanmar location data (MIMU commercial-use permission is still pending)
 
 ### 4. JPA Entities
 
@@ -186,7 +187,7 @@ Create Spring Data JPA repositories:
 - [ ] Verify variety-to-crop consistency (varieties only on official crops)
 - [ ] Verify prediction snapshot rules (input required; result nullable; schema_version)
 - [ ] Verify idempotency behavior (unique constraint; duplicate returns existing)
-- [ ] Verify migration dependencies (V1→V14 order)
+- [ ] Verify migration dependencies (V1→V15 order)
 - [ ] Verify indexing redundancy (no unnecessary indexes)
 - [ ] Verify PostgreSQL and JPA compatibility (dialect, types)
 - [ ] Verify consistency with existing `AGENTS.md` (10-phase roadmap, preservation rules)

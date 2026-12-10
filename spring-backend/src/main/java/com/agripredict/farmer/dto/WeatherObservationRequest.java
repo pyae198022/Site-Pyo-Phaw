@@ -52,6 +52,7 @@ public class WeatherObservationRequest {
     @Size(max = 50, message = "Timezone must be at most 50 characters")
     private String timezone;
 
+    @NotNull(message = "Valid time is required")
     private Instant validTime;
 
     public boolean isGpsPairValid() {

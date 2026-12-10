@@ -6,6 +6,7 @@ import com.agripredict.location.entity.Region;
 import com.agripredict.farmer.entity.WeatherSource;
 import jakarta.persistence.*;
 import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
@@ -27,6 +28,7 @@ public class WeatherRecord {
     @JoinColumn(name = "region_id")
     private Region region;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "location_method", nullable = false, length = 20)
     private WeatherLocation locationMethod;
 
@@ -63,9 +65,11 @@ public class WeatherRecord {
     @Column(name = "timezone", length = 50)
     private String timezone;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "data_granularity")
     private WeatherDataGranularity dataGranularity;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "source", length = 20)
     private WeatherSource source;
 
@@ -81,10 +85,33 @@ public class WeatherRecord {
         return classification;
     }
 
+    @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "snapshot_json", columnDefinition = "jsonb")
     private String snapshotJson;
 
-    
+    @PrePersist
+    void buildSnapshotOnPersist() {
+        if (snapshotJson == null) {
+            snapshotJson = "{\"temperature\":" + num(temperature)
+                    + ",\"temperatureMin\":" + num(temperatureMin)
+                    + ",\"temperatureMax\":" + num(temperatureMax)
+                    + ",\"relativeHumidity\":" + num(relativeHumidity)
+                    + ",\"precipitation\":" + num(precipitation)
+                    + ",\"rain\":" + num(rain)
+                    + ",\"windSpeed\":" + num(windSpeed)
+                    + ",\"weatherCode\":" + (weatherCode == null ? "null" : weatherCode.toString())
+                    + ",\"latitude\":" + (latitude == null ? "null" : latitude.toString())
+                    + ",\"longitude\":" + (longitude == null ? "null" : longitude.toString())
+                    + ",\"validTime\":" + (validTime == null ? "null" : "\"" + validTime + "\"")
+                    + ",\"source\":" + (source == null ? "null" : "\"" + source + "\"")
+                    + ",\"classification\":" + (classification == null ? "null" : "\"" + classification + "\"")
+                    + "}";
+        }
+    }
+
+    private static String num(BigDecimal value) {
+        return value == null ? "null" : value.toPlainString();
+    }
 
     /** When the weather data applies. */
     @Column(name = "valid_time")

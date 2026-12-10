@@ -105,7 +105,9 @@
 |--------|------|----------|---------|-------------|
 | `id` | UUID | NO | — | Primary Key (JPA-generated UUID) |
 | `region_id` | UUID | NO | — | FK → `regions.id` (RESTRICT) |
-| `name` | VARCHAR(150) | NO | — | — |
+| `name` | VARCHAR(150) | NO | — | English township name |
+| `name_mm` | VARCHAR(150) | NO | — | Myanmar township name (NFC-normalized) |
+| `source_pcode` | VARCHAR(20) | NO | — | UNIQUE (`uq_townships_source_pcode`) |
 | `status` | VARCHAR(20) | NO | `'ACTIVE'` | CHECK (`status IN ('ACTIVE', 'INACTIVE')`) |
 | `created_at` | TIMESTAMPTZ | NO | `now()` | — |
 | `updated_at` | TIMESTAMPTZ | NO | `now()` | — |
@@ -116,13 +118,16 @@
 **Indexes**:
 - Index on `region_id`
 - Index on `status`
-- UNIQUE constraint on `(region_id, name)` (natural key; enables idempotent seed insertion)
+- UNIQUE constraint on `(region_id, name)` (preserved natural key)
+- UNIQUE constraint on `source_pcode` (`uq_townships_source_pcode`)
 
 **Business Rules**:
 - Only Region → Township relationship (no District table)
 - Township selection and GPS are both supported
 - Each township belongs to exactly one Region
 - Referenced records cannot be physically deleted
+- V14 seeds 356 MIMU-active townships with deterministic UUIDv5 IDs; the 2 MIMU-inactive records are excluded
+- MIMU data is not approved for production/commercial use until written permission or an approved alternative is obtained
 
 #### 2.5 `farms` Table
 
@@ -418,7 +423,8 @@ CHECK (
 | `regions` | `name` unique | Region name uniqueness |
 | `regions` | `status` | Filter by region status |
 | `townships` | `region_id` | Lookup townships by region |
-| `townships` | `(region_id, name)` unique | Natural key; supports idempotent seeding |
+| `townships` | `(region_id, name)` unique | Preserved natural key |
+| `townships` | `source_pcode` unique | Stable MIMU source identity |
 | `townships` | `status` | Filter by township status |
 | `farms` | `farmer_id` | Find farms by farmer |
 | `farms` | `township_id` | Find farms by township |
@@ -553,10 +559,11 @@ V7  — crop_varieties (crop_type CHECK, UNIQUE (id, crop_id), composite FK → 
 V8  — farm_crops (composite FK (crop_variety_id, crop_id) → crop_varieties(id, crop_id))
 V9  — predictions (farmer_id NOT NULL, UNIQUE (farmer_id, idempotency_key))
 V10 — remaining performance indexes only
-V11 — Myanmar region + township seeds
+V11 — Myanmar region seeds
 V12 — crop category seeds
 V13 — official crop seeds
-V14 — official crop variety seeds
+V14 — Myanmar township schema + active seeds
+V15 — official crop variety seeds
 ```
 
 **Migration Dependencies**:
@@ -569,14 +576,15 @@ V14 — official crop variety seeds
 - V8 depends on V4, V6 and V7 (farm_crops references farms, crops, crop_varieties)
 - V9 depends on V2 and V4 (predictions references farmer_profiles and farms)
 - V10 depends on V1–V9 (adds remaining performance indexes only; no FK-referenced UNIQUE constraints)
-- V11 depends on V3; V12 on V5; V13 on V6; V14 on V7
+- V11 depends on V3; V12 on V5; V13 on V6; V14 on V3 and V11 (townships reference seeded regions); V15 on V7
 
 **Constraint-Ordering Rule**: `UNIQUE (id, crop_type)` must exist in V6 before V7 creates its composite FK; `UNIQUE (id, crop_id)` must exist in V7 before V8 creates its composite FK. Do NOT defer these to V10.
 
 **Seed Data**:
-- Only essential master data (15 regions, township mappings)
+- Only essential master data (15 regions, 356 active townships)
 - NO demo users, farms, or predictions
 - Seed data should be minimal and idempotent
+- Township data must not be used in production until its MIMU license restriction is resolved
 
 ### 8. Technical Conflicts / Open Questions
 

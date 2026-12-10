@@ -7,6 +7,7 @@ import {
   REGIONS, SOIL_TYPES, WATER_SOURCES, CROP_TYPES,
   SEEDING_SEASONS, MODEL_VARIANTS,
 } from '../services/apiService';
+import { DEFAULT_INPUTS, mergePredictionDefaults } from '../services/predictionDefaults';
 
 const DATASET_RANGES = {
   avgTemperature: { min: 21.06, max: 29.19, unit: '°C' },
@@ -15,20 +16,7 @@ const DATASET_RANGES = {
   year: { min: 2012, max: 2023, unit: '' },
 };
 
-const DEFAULT_INPUTS = {
-  region: 'Mandalay',
-  soilType: 'Acrisols / Ferralsols / Red Earth',
-  waterSource: 'Rainfed',
-  seedingSeason: 'Rainy',
-  avgTemperature: 28,
-  totalRainfall: 1000,
-  avgHumidity: 80,
-  year: 2023,
-  sownAcre: 200,
-  cropType: 'Paddy',
-};
-
-function SelectField({ id, label, icon: Icon, value, onChange, options }) {
+function SelectField({ id, label, icon: Icon, value, onChange, options, hint }) {
   return (
     <div className="space-y-1.5 min-w-0">
       <label htmlFor={id} className="flex items-center gap-1.5 text-xs font-semibold text-gray-500 uppercase tracking-wide">
@@ -50,6 +38,9 @@ function SelectField({ id, label, icon: Icon, value, onChange, options }) {
         </select>
         <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden="true" />
       </div>
+      {hint && (
+        <p className="text-[11px] text-gray-500 truncate" title={hint}>{hint}</p>
+      )}
     </div>
   );
 }
@@ -150,9 +141,14 @@ export default function PredictionForm({
   taskLabel = 'Predict',
   task = 'crop_type',
   availability = null,
+  farmDefaults = null,
 }) {
   const uid = useId();
-  const handleReset = () => setInputs({ ...DEFAULT_INPUTS });
+  const handleReset = () => setInputs(
+    farmDefaults
+      ? mergePredictionDefaults({ ...DEFAULT_INPUTS }, farmDefaults)
+      : { ...DEFAULT_INPUTS }
+  );
 
   const updateField = (field, value) => {
     setInputs(prev => ({ ...prev, [field]: value }));
@@ -184,9 +180,9 @@ export default function PredictionForm({
       <div className="p-5 sm:p-6 space-y-6">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h3 className="text-lg font-semibold text-gray-900">Field conditions</h3>
+            <h3 className="text-lg font-semibold text-gray-900">About your field · သင့်စိုက်ခင်းအကြောင်း</h3>
             <p className="text-sm text-gray-500 mt-0.5">
-              Set location and climate, then run the model. Values can go beyond the training range.
+              Fill in what you know. If you are unsure about weather details, keep the suggested values.
             </p>
           </div>
           <button
@@ -195,7 +191,7 @@ export default function PredictionForm({
             className="flex items-center gap-1.5 text-xs font-medium text-gray-500 hover:text-forest-600 border border-gray-200 hover:border-forest-200 rounded-lg px-3 py-1.5 transition-colors shrink-0"
           >
             <RotateCcw size={13} />
-            Reset
+            Clear changes
           </button>
         </div>
 
@@ -256,6 +252,7 @@ export default function PredictionForm({
               value={inputs.region}
               onChange={v => updateField('region', v)}
               options={REGIONS}
+              hint={farmDefaults?.regionHint || null}
             />
             <SelectField
               id={`${uid}-soil`}
@@ -295,7 +292,7 @@ export default function PredictionForm({
         </div>
 
         <div className="space-y-3">
-          <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Climate and field</p>
+          <div><p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Weather and planted area · ရာသီဥတုနှင့် စိုက်ဧရိယာ</p><p className="mt-1 text-xs text-gray-500">These values can be hard to know. You may leave them as suggested.</p></div>
           <div className="grid sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5 gap-3">
             <ClimateTile
               id={`${uid}-temp`}
@@ -308,7 +305,7 @@ export default function PredictionForm({
             />
             <ClimateTile
               id={`${uid}-rain`}
-              label="Rainfall"
+              label="Season rainfall"
               icon={CloudRain}
               value={inputs.totalRainfall}
               onChange={v => updateField('totalRainfall', v)}
@@ -317,7 +314,7 @@ export default function PredictionForm({
             />
             <ClimateTile
               id={`${uid}-humidity`}
-              label="Humidity"
+              label="Air humidity"
               icon={Wind}
               value={inputs.avgHumidity}
               onChange={v => updateField('avgHumidity', v)}
@@ -359,7 +356,7 @@ export default function PredictionForm({
           ) : (
             <>
               <Sprout size={18} />
-              {taskLabel}
+              {taskLabel} · ဆက်လုပ်ရန်
             </>
           )}
         </button>

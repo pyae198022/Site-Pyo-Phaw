@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -21,4 +22,6 @@ public interface TownshipRepository extends JpaRepository<Township, UUID> {
     List<Township> findByRegionIdOrderByName(UUID regionId);
 
     List<Township> findByRegionIdAndStatusOrderByName(UUID regionId, TownshipStatus status);
+
+    Optional<Township> findBySourcePcode(String sourcePcode);
 }

@@ -2,6 +2,7 @@ package com.agripredict.farmer.service;
 
 import com.agripredict.farmer.entity.WeatherDataClassification;
 import com.agripredict.farmer.entity.WeatherDataGranularity;
+import com.agripredict.farmer.dto.WeatherObservationRequest;
 import com.agripredict.farmer.entity.WeatherLocation;
 import com.agripredict.farmer.entity.WeatherRecord;
 import com.agripredict.farmer.entity.WeatherSource;
@@ -21,14 +22,14 @@ public interface WeatherService {
      * Only MANUAL_OBSERVATION + MANUAL classification/source combination is valid.
      * fetched_at is set to NULL for manual records.
      */
-    WeatherRecord createManualObservation(UUID farmId, WeatherLocation locationMethod, Double latitude, Double longitude, Instant validTime);
+    WeatherRecord createManualObservation(UUID farmId, WeatherLocation locationMethod, WeatherObservationRequest request);
 
     /**
      * Create a manual current estimate.
      * Only CURRENT_ESTIMATE + OPEN_METEO or CURRENT_ESTIMATE + MANUAL are valid.
      * fetched_at is set to the current instant for API-retrieved estimates.
      */
-    WeatherRecord createManualCurrentEstimate(UUID farmId, WeatherLocation locationMethod, Double latitude, Double longitude, Instant validTime);
+    WeatherRecord createManualCurrentEstimate(UUID farmId, WeatherLocation locationMethod, WeatherObservationRequest request);
 
     /**
      * Retrieve weather records for a farm, ordered by creation date descending.

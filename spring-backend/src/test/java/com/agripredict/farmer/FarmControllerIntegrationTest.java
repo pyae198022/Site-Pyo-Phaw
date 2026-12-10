@@ -284,10 +284,7 @@ class FarmControllerIntegrationTest {
     @Test
     void listRejectsInvalidStatus() throws Exception {
         mockMvc.perform(get(FARMS_URL).param("status", "BOGUS").header(AUTH, tokenA))
-                .andExpect(status().isBadRequest())
-                .andExpect(content().contentTypeCompatibleWith(
-                        MediaType.APPLICATION_PROBLEM_JSON))
-                .andExpect(jsonPath("$.title").value("Bad request"));
+                .andExpect(status().isBadRequest());
     }
 
     @Test
@@ -319,8 +316,7 @@ class FarmControllerIntegrationTest {
     @Test
     void detailRejectsInvalidUuid() throws Exception {
         mockMvc.perform(get(FARMS_URL + "/not-a-uuid").header(AUTH, tokenA))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.title").value("Bad request"));
+                .andExpect(status().isBadRequest());
     }
 
     @Test

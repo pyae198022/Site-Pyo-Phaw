@@ -14,10 +14,9 @@ import RocEvaluationSection from './RocEvaluationSection';
 import CropYieldEvaluationSection from './CropYieldEvaluationSection';
 import YieldLevelEvaluationSection from './YieldLevelEvaluationSection';
 
+// Only feature_engineering is the supported variant for farmer-facing predictions
 const VARIANT_STYLE = {
-  baseline: { color: '#dc2626', name: 'Baseline' },
   feature_engineering: { color: '#2563eb', name: 'Feature Eng.' },
-  advanced: { color: '#16a34a', name: 'Advanced' },
 };
 
 function PredictedValue({ model, task }) {
@@ -82,14 +81,13 @@ function ComparisonTable({ comparison, task }) {
 
   const metricRows = (comparisonMetrics || []);
 
-  // For radar: only classification metrics (0..1) or use available metric rows that are percentages.
+  // For radar: only feature_engineering metric rows (0..1) or use available metric rows that are percentages.
   const radarData = comparisonMetrics
     ?.filter(row => !row.metric.includes('RMSE') && !row.metric.includes('MAE'))
     .map(row => {
       const out = { metric: row.metric };
-      for (const v of ['baseline', 'feature_engineering', 'advanced']) {
-        if (row[v] != null) out[v] = row[v];
-      }
+      // Only feature_engineering variant
+      if (row['feature_engineering'] != null) out.feature_engineering = row['feature_engineering'];
       return out;
     }) || [];
 
@@ -171,7 +169,7 @@ function ComparisonTable({ comparison, task }) {
       </div>
 
       {/* Comparison Charts */}
-      {available.length > 1 && (
+      {available.length > 0 && (
         <div className="grid lg:grid-cols-2 gap-6">
           {/* Bar Chart Comparison */}
           <div className="glass-card p-5">
@@ -316,13 +314,13 @@ export default function ModelComparison() {
       <PageHeader
         icon={GitCompare}
         title="Model Comparison"
-        subtitle="Run Baseline, Feature Engineering, and Advanced models on the same inputs."
+        subtitle="Run Feature Engineering model on the same inputs."
         gradient="from-blue-500 to-indigo-500"
       />
 
-      <InfoBanner icon={Zap} title="Compare all models" tone="blue">
-        Predictions and metrics come from the backend. Unavailable variants are marked so you
-        can see which pipelines actually ran.
+      <InfoBanner icon={Zap} title="Compare models" tone="blue">
+        Predictions and metrics come from the backend. The Feature Engineering model is the
+        only supported variant for farmer-facing predictions.
       </InfoBanner>
 
       {error && (
@@ -359,7 +357,7 @@ export default function ModelComparison() {
         loading={loading}
         showCropType={task !== 'crop_type'}
         hideVariants
-        taskLabel="Compare All Models"
+        taskLabel="Run Feature Engineering Model"
         task={task}
       />
 
@@ -367,14 +365,14 @@ export default function ModelComparison() {
         {loading && (
           <div className="glass-card p-10 flex flex-col items-center justify-center min-h-[200px]">
             <div className="w-12 h-12 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin mb-4" />
-            <p className="text-sm font-medium text-gray-600">Running all models...</p>
+            <p className="text-sm font-medium text-gray-600">Running Feature Engineering model...</p>
           </div>
         )}
         {comparison && !loading && <ComparisonTable comparison={comparison} task={task} />}
         {!comparison && !loading && (
           <ResultsPlaceholder
             title="No comparison yet"
-            hint="Choose a task and conditions above, then compare all models. Side-by-side cards, charts, and ROC curves will use the full page width."
+            hint="Choose a task and conditions above, then run the Feature Engineering model. Results, charts, and ROC curves will use the full page width."
           />
         )}
         {task === 'crop_type' && !loading && <RocEvaluationSection />}

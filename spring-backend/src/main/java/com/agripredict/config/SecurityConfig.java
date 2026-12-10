@@ -82,8 +82,11 @@ public class SecurityConfig {
                                 "/api/v1/auth/register",
                                 "/api/v1/auth/login").permitAll()
                         .requestMatchers("/actuator/health").permitAll()
-                        // Admin rule MUST come before the general API rule.
+                        // Role-specific rules MUST come before the general API rule.
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
+                        .requestMatchers("/api/v1/farmer/**").hasRole("FARMER")
+                        .requestMatchers("/api/v1/farms", "/api/v1/farms/**")
+                                .hasRole("FARMER")
                         .requestMatchers("/api/v1/**").authenticated()
                         // Explicit safe default: do not expose unrelated routes.
                         .anyRequest().denyAll()

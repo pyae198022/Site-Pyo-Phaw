@@ -3,12 +3,26 @@
 //
 // Local development: calls use relative /api -> Vite dev proxy -> :8000.
 // Production (Vercel): uses VITE_API_BASE_URL env var -> Render FastAPI backend.
+// Spring Boot (auth/farms/predictions): VITE_SPRING_API_BASE_URL, or
+// origin-relative /api/v1 (dev proxy / same-origin reverse proxy).
 //
 // No mock, random, or fabricated prediction logic exists here.
 // ============================================================================
 
 const RAW_BASE = import.meta.env.VITE_API_BASE_URL;
 const API_BASE = RAW_BASE ? RAW_BASE.replace(/\/$/, '') : '/api';
+const RAW_SPRING_BASE = import.meta.env.VITE_SPRING_API_BASE_URL;
+const SPRING_BASE = RAW_SPRING_BASE ? RAW_SPRING_BASE.replace(/\/$/, '') : '';
+
+// ── Authentication token (set by AuthContext) ───────────────────────────────
+
+let authToken = null;
+
+export const setAuthToken = (token) => {
+  authToken = token;
+};
+
+// ─── API error helper ───────────────────────────────────────────────────────
 
 // ─── Real dataset/model vocabulary (matches backend schemas & trained data) ─
 
@@ -56,21 +70,18 @@ export const YIELD_LEVELS = ['Low', 'High'];
 // defaults here mirror the trained artifacts and are only a fallback until the
 // health call resolves.
 
+// FEATURE_ENGINEERING is the only supported model variant for farmer-facing
+// predictions. Baseline and advanced are guarded/unavailable per the project
+// requirements (target-leakage inputs, missing models).
 export const MODEL_VARIANTS = {
   crop_type: [
-    { id: 'baseline', name: 'Baseline Model', description: 'Raw unscaled data with original features', color: '#dc2626', bgColor: '#fef2f2' },
     { id: 'feature_engineering', name: 'Feature Engineering', description: 'Optimized selected features with scaling', color: '#2563eb', bgColor: '#eff6ff' },
-    { id: 'advanced', name: 'Advanced-Association', description: 'Apriori rule-based interaction features (Soil×Water, etc.)', color: '#16a34a', bgColor: '#f0fdf4' },
   ],
   yield_level: [
-    { id: 'baseline', name: 'Baseline Model', description: 'Requires target-leakage inputs (guarded)', color: '#dc2626', bgColor: '#fef2f2', guarded: true },
     { id: 'feature_engineering', name: 'Feature Engineering', description: 'Optimized selected features with scaling', color: '#2563eb', bgColor: '#eff6ff' },
-    { id: 'advanced', name: 'Advanced-Association', description: 'Apriori + sequential interaction features', color: '#16a34a', bgColor: '#f0fdf4' },
   ],
   crop_yield: [
-    { id: 'baseline', name: 'Baseline Model', description: 'Requires target-leakage inputs (guarded)', color: '#dc2626', bgColor: '#fef2f2', guarded: true },
     { id: 'feature_engineering', name: 'Feature Engineering', description: 'Optimized selected features with scaling', color: '#2563eb', bgColor: '#eff6ff' },
-    { id: 'advanced', name: 'Advanced-Association', description: 'Apriori + sequential interaction features', color: '#16a34a', bgColor: '#f0fdf4' },
   ],
 };
 
@@ -97,10 +108,18 @@ export function humanizeApiError(error) {
   return error.message || 'Request failed.';
 }
 
-async function request(path, options = {}) {
+async function request(path, options = {}, absolute = false) {
+  const headers = {
+    'Content-Type': 'application/json',
+    ...(authToken && { Authorization: `Bearer ${authToken}` }),
+    ...(options.headers || {}),
+  };
+
+  const url = absolute ? `${SPRING_BASE}${path}` : `${API_BASE}${path}`;
+
   let response;
   try {
-    response = await fetch(`${API_BASE}${path}`, options);
+    response = await fetch(url, { ...options, headers });
   } catch (e) {
     const err = new Error('Cannot connect to ML backend.');
     err.__network = true;
@@ -129,20 +148,22 @@ async function request(path, options = {}) {
   return body;
 }
 
-// ─── Frontend camelCase inputs -> backend snake_case request body ───────────
+// ─── Frontend camelCase inputs -> Spring Boot prediction API (camelCase) ─────
+// Predictions are routed through Spring Boot so every attempt is authenticated,
+// validated, and persisted (input/result snapshots, history, idempotency).
 
-function toBackendRequest(inputs) {
+function toSpringRequest(inputs) {
   return {
     region: inputs.region,
     year: Number(inputs.year),
-    crop_type: inputs.cropType,
-    sown_acre: Number(inputs.sownAcre),
-    soil_type: inputs.soilType,
-    avg_temperature: Number(inputs.avgTemperature),
-    total_rainfall: Number(inputs.totalRainfall),
-    avg_humidity: Number(inputs.avgHumidity),
-    water_source: inputs.waterSource,
-    seeding_season: inputs.seedingSeason,
+    cropType: inputs.cropType,
+    sownAcre: Number(inputs.sownAcre),
+    soilType: inputs.soilType,
+    avgTemperature: Number(inputs.avgTemperature),
+    totalRainfall: Number(inputs.totalRainfall),
+    avgHumidity: Number(inputs.avgHumidity),
+    waterSource: inputs.waterSource,
+    seedingSeason: inputs.seedingSeason,
   };
 }
 
@@ -154,35 +175,42 @@ export async function fetchHealth() {
 
 // ─── Crop Type Prediction ───────────────────────────────────────────────────
 
-export async function predictCropType(inputs, modelVariant = 'baseline') {
-  const payload = { ...toBackendRequest(inputs), model_variant: modelVariant };
-  return request('/predict/crop-type', {
+export async function predictCropType(inputs, modelVariant = 'feature_engineering') {
+  const payload = { ...toSpringRequest(inputs), modelVariant };
+  return request('/api/v1/predictions/crop-type', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
-  });
+  }, true);
 }
 
 // ─── Crop Yield Prediction ──────────────────────────────────────────────────
 
 export async function predictCropYield(inputs, modelVariant = 'feature_engineering') {
-  const payload = { ...toBackendRequest(inputs), model_variant: modelVariant };
-  return request('/predict/crop-yield', {
+  const payload = { ...toSpringRequest(inputs), modelVariant };
+  return request('/api/v1/predictions/crop-yield', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
-  });
+  }, true);
 }
 
 // ─── Yield Level Prediction (binary Low/High) ───────────────────────────────
 
 export async function predictYieldLevel(inputs, modelVariant = 'feature_engineering') {
-  const payload = { ...toBackendRequest(inputs), model_variant: modelVariant };
-  return request('/predict/yield-level', {
+  const payload = { ...toSpringRequest(inputs), modelVariant };
+  return request('/api/v1/predictions/yield-level', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
-  });
+  }, true);
+}
+
+// ─── Prediction History ─────────────────────────────────────────────────────
+// Paginated, authenticated, farmer-scoped. Never cached (changes on every run).
+
+export async function fetchPredictionHistory(page = 0, size = 10) {
+  return request(`/api/v1/predictions/history?page=${page}&size=${size}`, {}, true);
 }
 
 // ─── Read-only GET dedup cache ──────────────────────────────────────────────
@@ -288,7 +316,7 @@ export function getClusteringEvaluation() {
 // and the real one-vs-rest ROC curve points recomputed from the deployed model
 // artifacts. `variant` is 'baseline' or 'feature_engineering'.
 
-export function getRocEvaluation(variant = 'baseline') {
+export function getRocEvaluation(variant = 'feature_engineering') {
   const params = new URLSearchParams({ variant });
   const key = `/evaluation/roc?${params.toString()}`;
   return cachedGet(key, () => request(`/evaluation/roc?${params.toString()}`));
@@ -309,7 +337,7 @@ export function getCropYieldCrossValidation() {
   return cachedGet(key, () => request(key));
 }
 
-export function getCropYieldFeatureImportance(variant = 'advanced') {
+export function getCropYieldFeatureImportance(variant = 'feature_engineering') {
   const params = new URLSearchParams({ variant });
   const key = `/evaluation/crop-yield/feature-importance?${params.toString()}`;
   return cachedGet(key, () => request(key));
@@ -335,4 +363,60 @@ export function getYieldLevelCrossValidation(randomSeed = 42, nSplits = 5) {
   const params = new URLSearchParams({ random_seed: String(randomSeed), n_splits: String(nSplits) });
   const key = `/evaluation/yield-level/cross-validation?${params.toString()}`;
   return cachedGet(key, () => request(key));
+}
+
+// ─── Farms (Spring Boot) ────────────────────────────────────────────────────
+
+export async function fetchFarms() {
+  return request('/api/v1/farms', {}, true);
+}
+
+// ─── Locations (Spring Boot) ────────────────────────────────────────────────
+
+export async function fetchRegions() {
+  return request('/api/v1/locations/regions', {}, true);
+}
+
+export async function fetchTownships(regionId) {
+  const params = new URLSearchParams({ regionId });
+  return request(`/api/v1/locations/townships?${params.toString()}`, {}, true);
+}
+
+// ─── Crop Management (Spring Boot, unused by prediction forms) ──────────────
+// Kept for compatibility; not wired into prediction flows.
+
+export async function fetchCropCategories() {
+  return request('/api/v1/locations/regions', {}, true);
+}
+
+export async function fetchOfficialCrops(categoryId) {
+  const params = new URLSearchParams();
+  if (categoryId) params.append('categoryId', categoryId);
+  return request(`/api/v1/crop-varieties?${params.toString()}`, {}, true);
+}
+
+export async function fetchCropVarieties(cropId) {
+  const params = new URLSearchParams();
+  if (cropId) params.append('cropId', cropId);
+  return request(`/api/v1/crop-varieties?${params.toString()}`, {}, true);
+}
+
+export async function createCropVariety(cropId, name, description) {
+  return request('/api/v1/crop-varieties', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ cropId, name, description }),
+  }, true);
+}
+
+export async function fetchFarmCrops(farmId) {
+  return request(`/api/v1/farm-crops/farm/${farmId}`, {}, true);
+}
+
+export async function createFarmCrop(body) {
+  return request('/api/v1/farm-crops', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  }, true);
 }

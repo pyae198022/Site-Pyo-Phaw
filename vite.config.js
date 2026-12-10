@@ -10,6 +10,12 @@ export default defineConfig({
   ],
   server: {
     proxy: {
+      // Spring Boot business APIs (auth, farmer, farms, crops, weather, ML proxy)
+      '/api/v1': {
+        target: 'http://localhost:8080',
+        changeOrigin: true,
+      },
+      // Python FastAPI ML service (health, predict, historical, evaluation)
       '/api': {
         target: 'http://localhost:8000',
         changeOrigin: true,

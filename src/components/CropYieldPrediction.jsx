@@ -2,7 +2,7 @@ import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { AlertCircle } from 'lucide-react';
 import PredictionForm, { DEFAULT_INPUTS } from './PredictionForm';
 import CropYieldResults from './CropYieldResults';
-import PageHeader, { InfoBanner, ResultsPlaceholder } from './PageHeader';
+import PageHeader, { InfoBanner } from './PageHeader';
 import {
   predictCropYield,
   predictYieldLevel,
@@ -67,10 +67,7 @@ export default function CropYieldPrediction({ initialCrop = null }) {
 
   return (
     <div className="page-shell-wide">
-      <PageHeader
-        title={t.form.yieldPageTitle}
-        subtitle={t.form.yieldPageSubtitle}
-      />
+      <PageHeader title={t.form.yieldPageTitle} subtitle={t.form.yieldPageSubtitle} />
 
       {error && (
         <InfoBanner icon={AlertCircle} title={t.form.predictionFailed} tone="red" role="alert">
@@ -95,18 +92,12 @@ export default function CropYieldPrediction({ initialCrop = null }) {
 
       <div ref={resultsRef} aria-live="polite">
         {loading && (
-          <div className="surface-card p-10 flex flex-col items-center justify-center min-h-[180px]">
-            <div className="w-9 h-9 border-3 border-[#efe0b3] border-t-[#b46914] rounded-full animate-spin mb-3" />
-            <p className="text-sm font-semibold text-[#17231b]">{t.form.analyzingYield}</p>
+          <div className="surface-card p-8 flex flex-col items-center justify-center min-h-[140px]">
+            <div className="w-8 h-8 border-3 border-[#efe0b3] border-t-[#b46914] rounded-full animate-spin mb-3" />
+            <p className="text-sm font-semibold text-[#17231b]">{t.form.processing}</p>
           </div>
         )}
         {result && !loading && <CropYieldResults result={result} inputs={inputs} />}
-        {!result && !loading && (
-          <ResultsPlaceholder
-            title={t.form.noYieldResultTitle}
-            hint={t.form.noYieldResultHint}
-          />
-        )}
       </div>
     </div>
   );

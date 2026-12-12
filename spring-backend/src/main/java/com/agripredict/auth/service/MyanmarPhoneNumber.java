@@ -3,9 +3,13 @@ package com.agripredict.auth.service;
 import com.agripredict.auth.exception.PhoneNumberInvalidException;
 import java.util.regex.Pattern;
 
-/** Converts Myanmar local phone formats to E.164 before storing or looking up. */
+/**
+ * Normalizes Myanmar local phone formats to E.164 before storing or looking up.
+ * Only Myanmar mobile numbers are accepted: {@code +959} followed by 8–9 digits
+ * (national formats such as {@code 09XXXXXXXXX} / {@code 9XXXXXXXXX}).
+ */
 public final class MyanmarPhoneNumber {
-    private static final Pattern E164 = Pattern.compile("\\+[1-9][0-9]{7,14}");
+    private static final Pattern MYANMAR_MOBILE = Pattern.compile("\\+959[0-9]{8,9}");
 
     private MyanmarPhoneNumber() {}
 
@@ -20,7 +24,7 @@ public final class MyanmarPhoneNumber {
             int digit = Character.digit(codePoint, 10);
             if (digit >= 0) digits.append((char) ('0' + digit));
             else if (!Character.isWhitespace(codePoint) && codePoint != '-' && codePoint != '(' && codePoint != ')' && codePoint != '.') {
-                throw new PhoneNumberInvalidException("Enter a valid phone number");
+                throw new PhoneNumberInvalidException("Enter a valid Myanmar phone number starting with 09");
             }
         }
 
@@ -33,7 +37,9 @@ public final class MyanmarPhoneNumber {
         else if (value.startsWith("9")) normalized = "+95" + value;
         else normalized = "+" + value;
 
-        if (!E164.matcher(normalized).matches()) throw new PhoneNumberInvalidException("Enter a valid phone number, including its country code if outside Myanmar");
+        if (!MYANMAR_MOBILE.matcher(normalized).matches()) {
+            throw new PhoneNumberInvalidException("Enter a Myanmar phone number starting with 09");
+        }
         return normalized;
     }
 }

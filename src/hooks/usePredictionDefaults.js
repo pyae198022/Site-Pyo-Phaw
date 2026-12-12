@@ -1,16 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { fetchFarms, REGIONS } from '../services/apiService';
 import { fetchAnnualClimate, geocodeByName } from '../services/climateService';
+import { pickActiveFarm } from '../services/farmStore';
 
-// Matches DEFAULT_INPUTS.year and the newest year in the training dataset.
 const CLIMATE_YEAR = 2023;
 
-// Prefills prediction form fields from the authenticated farmer's first ACTIVE
-// farm: region + township (location), areaAcres (sown area), and yearly
-// climate normals at the farm coordinates (temperature, rainfall, humidity).
-// Returns plain values; apply them with mergePredictionDefaults
-// (src/services/predictionDefaults.js) so user-edited fields are never
-// overwritten.
 export default function usePredictionDefaults() {
   const [base, setBase] = useState(null);
   const [climate, setClimate] = useState(null);
@@ -21,11 +15,11 @@ export default function usePredictionDefaults() {
     fetchFarms()
       .then((farms) => {
         if (cancelled || !Array.isArray(farms) || farms.length === 0) return;
-        const farm = farms[0];
+        const farm = pickActiveFarm(farms);
         const region = farm?.regionName;
-        // The ML model only accepts the trained dataset regions.
         if (!region || !REGIONS.includes(region)) return;
         setBase({
+          farmName: farm.name || null,
           region,
           township: farm.townshipName || null,
           areaAcres: farm.areaAcres != null ? Number(farm.areaAcres) : null,
@@ -49,7 +43,6 @@ export default function usePredictionDefaults() {
       if (base.latitude != null && base.longitude != null) {
         coords = { latitude: base.latitude, longitude: base.longitude };
       } else {
-        // Farm has no GPS: fall back to the region centroid.
         coords = await geocodeByName(base.region);
       }
       if (!coords || cancelled) return;
@@ -66,12 +59,14 @@ export default function usePredictionDefaults() {
   return useMemo(
     () => ({
       region: base?.region || null,
-      regionHint: base?.township ? `Your farm · ${base.township} township` : null,
+      regionHint: base?.farmName
+        ? `${base.farmName}${base.township ? ` · ${base.township}` : ''}`
+        : base?.township || null,
       sownAcre: base?.areaAcres ?? null,
       avgTemperature: climate?.avgTemperature ?? null,
       totalRainfall: climate?.totalRainfall ?? null,
       avgHumidity: climate?.avgHumidity ?? null,
     }),
-    [base, climate]
+    [base, climate],
   );
 }

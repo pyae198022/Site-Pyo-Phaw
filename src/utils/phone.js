@@ -1,4 +1,5 @@
-const E164 = /^\+[1-9][0-9]{7,14}$/;
+// Myanmar mobile only: +959 + 8–9 digits (national 09XXXXXXXXX / 9XXXXXXXXX).
+const MYANMAR_MOBILE = /^\+959[0-9]{8,9}$/;
 
 // Mirrors MyanmarPhoneNumber.normalize on the Spring Boot backend.
 // Returns { value } with the E.164 number, or { error } with a message.
@@ -17,7 +18,7 @@ export function normalizeMyanmarPhone(raw) {
     if (ch >= '0' && ch <= '9') {
       digits += ch;
     } else if (!/\s/.test(ch) && !'-().'.includes(ch)) {
-      return { error: 'Enter a valid phone number' };
+      return { error: 'Enter a Myanmar phone number starting with 09' };
     }
   }
 
@@ -29,10 +30,8 @@ export function normalizeMyanmarPhone(raw) {
   else if (digits.startsWith('9')) normalized = '+95' + digits;
   else normalized = '+' + digits;
 
-  if (!E164.test(normalized)) {
-    return {
-      error: 'Enter a valid phone number, including its country code if outside Myanmar',
-    };
+  if (!MYANMAR_MOBILE.test(normalized)) {
+    return { error: 'Enter a Myanmar phone number starting with 09' };
   }
   return { value: normalized };
 }

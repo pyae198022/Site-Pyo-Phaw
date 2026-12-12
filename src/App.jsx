@@ -13,17 +13,18 @@ import { BrandMark } from './components/BrandArt';
 import ProfileCompletion from './components/onboarding/ProfileCompletion';
 import FirstFarm from './components/onboarding/FirstFarm';
 import FarmTools from './components/FarmTools';
+import MyFarms from './components/MyFarms';
 import {
   LayoutDashboard,
   Sprout,
   Wheat,
   CalendarDays,
-  History,
   LogOut,
 } from 'lucide-react';
 
 const PAGES = {
   dashboard: 'dashboard',
+  myFarms: 'myFarms',
   cropType: 'cropType',
   cropYield: 'cropYield',
   predictionHistory: 'predictionHistory',
@@ -109,6 +110,7 @@ function App() {
 
   const pageMeta = {
     dashboard: { title: t.navFull.dashboard },
+    myFarms: { title: t.navFull.myFarms },
     cropType: { title: t.navFull.cropType },
     cropYield: { title: t.navFull.cropYield },
     predictionHistory: { title: t.navFull.predictionHistory },
@@ -121,6 +123,8 @@ function App() {
     switch (activePage) {
       case PAGES.dashboard:
         return <Dashboard onNavigate={navigate} />;
+      case PAGES.myFarms:
+        return <MyFarms />;
       case PAGES.cropType:
         return (
           <CropTypePrediction
@@ -196,7 +200,6 @@ function App() {
     { id: PAGES.cropType, label: t.nav.cropType, icon: Sprout },
     { id: PAGES.cropYield, label: t.nav.cropYield, icon: Wheat },
     { id: PAGES.farmTools, label: t.nav.farmTools, icon: CalendarDays },
-    { id: PAGES.predictionHistory, label: t.nav.predictionHistory, icon: History },
   ];
 
   return (
@@ -252,7 +255,7 @@ function App() {
           aria-label="Mobile navigation"
           className="lg:hidden fixed inset-x-0 bottom-0 z-40 border-t border-[#e4e1d8] bg-white/95 backdrop-blur-md bottom-nav-safe pt-1"
         >
-          <ul className="grid grid-cols-5 max-w-lg mx-auto">
+          <ul className="grid grid-cols-4 max-w-lg mx-auto">
             {mobileNavItems.map(({ id, label, icon: Icon }) => {
               const active = activePage === id;
               return (
@@ -261,18 +264,18 @@ function App() {
                     type="button"
                     onClick={() => navigate(id)}
                     aria-current={active ? 'page' : undefined}
-                    className={`relative flex min-h-13 w-full flex-col items-center justify-center gap-1 px-1 py-1.5 text-center transition-colors cursor-pointer ${
-                      active ? 'text-[#1b4d38] font-bold' : 'text-[#657268] font-medium'
+                    className={`relative flex min-h-16 w-full flex-col items-center justify-center gap-1 px-1 py-1.5 text-center transition-colors cursor-pointer ${
+                      active ? 'text-[#1b4d38] font-bold' : 'text-[#515e54] font-semibold'
                     }`}
                   >
                     {active && (
                       <span
-                        className="absolute top-0 w-7 h-0.5 rounded-full bg-[#1b4d38]"
+                        className="absolute top-0 w-8 h-1 rounded-full bg-[#1b4d38]"
                         aria-hidden="true"
                       />
                     )}
-                    <Icon size={20} strokeWidth={active ? 2.3 : 1.75} aria-hidden="true" />
-                    <span className="text-[11px] leading-tight truncate max-w-full">
+                    <Icon size={24} strokeWidth={active ? 2.4 : 1.9} aria-hidden="true" />
+                    <span className="text-[13px] leading-tight line-clamp-2 max-w-full px-0.5">
                       {label}
                     </span>
                   </button>

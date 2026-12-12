@@ -371,6 +371,28 @@ export async function fetchFarms() {
   return request('/api/v1/farms', {}, true);
 }
 
+export async function createFarm(body) {
+  return request('/api/v1/farms', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  }, true);
+}
+
+export async function updateFarm(farmId, body) {
+  return request(`/api/v1/farms/${farmId}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  }, true);
+}
+
+export async function archiveFarm(farmId) {
+  return request(`/api/v1/farms/${farmId}`, {
+    method: 'DELETE',
+  }, true);
+}
+
 // ─── Locations (Spring Boot) ────────────────────────────────────────────────
 
 export async function fetchRegions() {
@@ -382,8 +404,45 @@ export async function fetchTownships(regionId) {
   return request(`/api/v1/locations/townships?${params.toString()}`, {}, true);
 }
 
-// ─── Crop Management (Spring Boot, unused by prediction forms) ──────────────
-// Kept for compatibility; not wired into prediction flows.
+// ─── Official Crop IDs (from V13__official_crop_seeds.sql) ───────────────────
+
+export const OFFICIAL_CROP_IDS = {
+  Paddy: 'e6712fb2-d9bd-58f0-8e31-b9bec2d92b71',
+  Maize: '482f1f87-b804-567a-82d1-a8894b0557ca',
+  Wheat: 'ac212bbc-badc-5a74-8367-b1fcd9c0bbdd',
+  'Bocatepe(Cow Pea)': '020ee87d-6c6c-5a5d-b3ce-7ff244cbe1a2',
+  'Butter Bean': '4760071f-a0f2-5309-8ad8-7b5832ec7507',
+  'Gram(Chick pea)': 'c134b35f-3684-562c-8273-7fafbbfd1757',
+  'Matpe(Blackgram)': '3305fea5-90bc-523b-aa4b-4515fda6073d',
+  'Panauk(Krishna mung)': '3686ca1d-c62c-5d4d-be01-8e71743bcc95',
+  'Pebyugale(Duffin bean)': 'f171e2b0-5ee6-5382-8a4f-642a026aad81',
+  'Pedisein(Greengram)': '3ca23352-6a51-51b6-b0c7-39c6e686384d',
+  'Pegya(Lima bean)': '91732505-e5a5-57a0-b5af-45fa719f4f6c',
+  'Pegyi(Lablab bean)': 'd66016c5-eb2f-5b44-a3d9-0b0324eb58b9',
+  'Pelun(Cow pea)': '194fd7b8-9756-5a3d-a737-a711715b0548',
+  'Pesingon(Pigeon pea)': '0c29aa00-6b87-51b7-9788-05f82c7db834',
+  'Peyin(Rice bean)': '80050357-daa7-5d52-a66f-148a2696a8c8',
+  'Sadawpe(Garden pea)': 'f2eb08c3-ddee-5b64-8bee-59310b9b3472',
+  'Groundnut(Rain)': 'b1880a6b-56ec-5790-9379-65c59ec34548',
+  'Groundnut(Winter)': '98cbbd03-051d-5b68-823a-e13277978d7a',
+  'Peboke(Soy bean)': 'b9d6cf11-ad73-5691-a570-63af181994b7',
+  'Sesamum(Early)': 'ccd7c7c3-f586-5b11-9661-bb11eff1a067',
+  'Sesamum(Late)': 'c80ce781-1240-51c4-8b38-d20671b3383b',
+  'Sesamum(Summer)': '3dd0e9df-d3da-503b-9c56-ecf9d0f38d2b',
+  Sunflower: '64325a24-c132-59f3-adc2-0061de684bf4',
+  Chillie: '2cac46f6-bb25-5ab4-9ce7-e501c18b37a6',
+  Garlic: '9c196fa4-81b2-52f0-b2c8-4f09d0c67fe8',
+  Onion: '2e9c2347-11d1-527b-8b8f-86d85a4d1054',
+  Potato: '89f5df6e-e021-5d76-8b03-6cd9037d2996',
+  Plantain: '3228755a-8ca9-5580-b1b2-074611727471',
+  Beteleaves: '56a957f9-7ae8-5960-be63-607c7e466a5a',
+  Betelnut: '9467dd3f-7bd9-524b-8428-05351dbbc5a7',
+  Coffee: '2272087e-fc31-5037-ac54-a2076f8aea48',
+  Sugarcane: '9e36e018-09bf-506f-88f7-374384a99416',
+  Tea: '97c4e9d7-0eef-506d-8234-cc36dd0599ae',
+};
+
+// ─── Crop Management (Spring Boot) ──────────────────────────────────────────
 
 export async function fetchCropCategories() {
   return request('/api/v1/locations/regions', {}, true);
@@ -418,5 +477,12 @@ export async function createFarmCrop(body) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
+  }, true);
+}
+
+export async function updateFarmCropStatus(id, newStatus) {
+  const params = new URLSearchParams({ newStatus });
+  return request(`/api/v1/farm-crops/${id}/status?${params.toString()}`, {
+    method: 'PATCH',
   }, true);
 }

@@ -102,6 +102,30 @@ html {
   scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
 }
 
+/* Myanmar script needs a larger size and must not be tightened. */
+html[lang='my'] {
+  font-size: 17px;
+}
+
+html[lang='my'] h1,
+html[lang='my'] h2,
+html[lang='my'] h3 {
+  letter-spacing: 0;
+  line-height: 1.45;
+}
+
+.sticky-action {
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+}
+
+@media (max-width: 1023px) {
+  .sticky-action {
+    bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+
 @layer base {
   body {
     background-color: var(--surface-canvas);

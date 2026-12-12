@@ -1,46 +1,51 @@
 import React, { useMemo, useState } from 'react';
 import {
-  CalendarDays,
   Camera,
   Check,
-  DollarSign,
   Plus,
-  Sprout,
   Trash2,
   CheckCircle2,
-  AlertTriangle,
+  Share2,
+  CalendarPlus,
+  ChevronDown,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
+import { CROP_TYPES } from '../services/apiService';
+import {
+  farmToolsKeyFor,
+  readFarmToolsStore,
+  writeFarmToolsStore,
+} from '../services/farmStore';
+import { generateCropCalendarTasks } from '../services/cropCalendar';
+import { getCropLabel } from '../i18n/translations';
 import PageHeader from './PageHeader';
-
-const keyFor = (user) =>
-  `site-pyo-phaw-farm-tools:${user?.id || user?.phone || user?.email || 'farmer'}`;
-
-const readStore = (key) => {
-  try {
-    return JSON.parse(localStorage.getItem(key) || '{"tasks":[],"logs":[],"reports":[]}');
-  } catch {
-    return { tasks: [], logs: [], reports: [] };
-  }
-};
 
 const today = () => new Date().toISOString().slice(0, 10);
 const money = (value) =>
   Number(value || 0).toLocaleString(undefined, { maximumFractionDigits: 2 });
 
+async function dataUrlToFile(dataUrl, filename) {
+  const res = await fetch(dataUrl);
+  const blob = await res.blob();
+  return new File([blob], filename, { type: blob.type || 'image/jpeg' });
+}
+
 function FarmToolsBoard({ storeKey }) {
-  const { t } = useLanguage();
-  const [data, setData] = useState(() => readStore(storeKey));
+  const { t, lang } = useLanguage();
+  const [data, setData] = useState(() => readFarmToolsStore(storeKey));
   const [tab, setTab] = useState('tasks');
   const [notice, setNotice] = useState('');
   const [selectedFileName, setSelectedFileName] = useState('');
+  const [showSchedule, setShowSchedule] = useState(false);
+  const [scheduleCrop, setScheduleCrop] = useState('Paddy');
+  const [scheduleDate, setScheduleDate] = useState(today());
 
-  const save = (next) => {
+  const save = (next, customNotice) => {
     try {
-      localStorage.setItem(storeKey, JSON.stringify(next));
+      writeFarmToolsStore(storeKey, next);
       setData(next);
-      setNotice(t.farmTools.savedNotice);
+      setNotice(customNotice || t.farmTools.savedNotice);
     } catch {
       setNotice(t.farmTools.saveError);
     }
@@ -69,6 +74,23 @@ function FarmToolsBoard({ storeKey }) {
       ],
     });
     event.currentTarget.reset();
+  };
+
+  const handleGenerateSchedule = (event) => {
+    event.preventDefault();
+    const tasks = generateCropCalendarTasks({
+      cropName: getCropLabel(scheduleCrop, lang),
+      sowingDate: scheduleDate,
+      lang,
+    });
+    save(
+      {
+        ...data,
+        tasks: [...tasks, ...data.tasks],
+      },
+      t.farmTools.scheduleAdded,
+    );
+    setShowSchedule(false);
   };
 
   const addLog = (event) => {
@@ -129,6 +151,47 @@ function FarmToolsBoard({ storeKey }) {
     setSelectedFileName('');
   };
 
+  const handleShareReport = async (report) => {
+    const summaryText = [
+      `${t.farmTools.shareHeader}`,
+      `${report.crop} (${report.severity})`,
+      `${report.date}`,
+      `${report.symptoms}`,
+    ].join('\n');
+
+    if (typeof navigator !== 'undefined' && navigator.share) {
+      try {
+        if (report.photo && navigator.canShare) {
+          const file = await dataUrlToFile(report.photo, 'crop-problem.jpg');
+          if (navigator.canShare({ files: [file] })) {
+            await navigator.share({
+              title: `${t.farmTools.shareHeader} — ${report.crop}`,
+              text: summaryText,
+              files: [file],
+            });
+            return;
+          }
+        }
+        await navigator.share({
+          title: `${t.farmTools.shareHeader} — ${report.crop}`,
+          text: summaryText,
+        });
+        return;
+      } catch (err) {
+        if (err?.name === 'AbortError') return;
+      }
+    }
+
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(summaryText);
+        setNotice(t.farmTools.reportCopied);
+      } catch {
+        // Ignore clipboard errors
+      }
+    }
+  };
+
   const remove = (collection, id) =>
     save({
       ...data,
@@ -142,22 +205,17 @@ function FarmToolsBoard({ storeKey }) {
     });
 
   const tabs = [
-    ['tasks', t.farmTools.tabTasks, CalendarDays],
-    ['logs', t.farmTools.tabLogs, Sprout],
-    ['costs', t.farmTools.tabCosts, DollarSign],
-    ['reports', t.farmTools.tabReports, Camera],
+    ['tasks', t.farmTools.tabTasksShort, t.farmTools.tabTasks],
+    ['logs', t.farmTools.tabLogsShort, t.farmTools.tabLogs],
+    ['costs', t.farmTools.tabCostsShort, t.farmTools.tabCosts],
+    ['reports', t.farmTools.tabReportsShort, t.farmTools.tabReports],
   ];
 
   return (
     <div className="page-shell">
-      <PageHeader
-        icon={CalendarDays}
-        title={t.farmTools.title}
-        subtitle={t.farmTools.subtitle}
-        gradient="from-[#164b36] to-[#2d7a53]"
-      />
+      <PageHeader title={t.farmTools.title} subtitle={t.farmTools.subtitle} />
 
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="surface-card grid divide-y divide-[#ece9df] sm:divide-y-0 sm:divide-x sm:grid-cols-3">
         <Summary label={t.farmTools.costsLabel} value={`${money(totals.costs)} ${t.farmTools.mmk}`} />
         <Summary label={t.farmTools.salesLabel} value={`${money(totals.sales)} ${t.farmTools.mmk}`} />
         <Summary
@@ -167,8 +225,8 @@ function FarmToolsBoard({ storeKey }) {
         />
       </div>
 
-      <div className="flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Farm tools">
-        {tabs.map(([id, label, Icon]) => {
+      <div className="grid grid-cols-2 gap-2" role="tablist" aria-label="Farm tools">
+        {tabs.map(([id, shortLabel, fullLabel]) => {
           const selected = tab === id;
           return (
             <button
@@ -176,18 +234,21 @@ function FarmToolsBoard({ storeKey }) {
               type="button"
               role="tab"
               aria-selected={selected}
+              aria-label={fullLabel}
               onClick={() => {
                 setTab(id);
                 setNotice('');
               }}
-              className={`inline-flex min-h-12 shrink-0 items-center gap-2 rounded-2xl px-4 text-sm font-bold border transition-colors cursor-pointer ${
+              className={`min-h-16 rounded-2xl border px-3 py-2 text-center transition-colors cursor-pointer ${
                 selected
-                  ? 'bg-[#164b36] text-white border-[#164b36] shadow-sm'
-                  : 'bg-white text-gray-800 border-[#cfd5c7] hover:border-forest-500'
+                  ? 'border-[#1b4d38] bg-[#1b4d38] text-white'
+                  : 'border-[#e4e1d8] bg-white text-[#17231b] hover:bg-[#f7f6f2]'
               }`}
             >
-              <Icon size={17} aria-hidden="true" />
-              {label}
+              <span className="block text-base font-bold leading-snug">{shortLabel}</span>
+              <span className={`mt-0.5 block text-xs leading-snug ${selected ? 'text-white/80' : 'text-[#515e54]'}`}>
+                {fullLabel}
+              </span>
             </button>
           );
         })}
@@ -195,67 +256,126 @@ function FarmToolsBoard({ storeKey }) {
 
       {notice && (
         <p
-          className="flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-900"
+          className="flex items-center gap-2 rounded-xl border border-[#cde2d2] bg-[#eff7f1] px-4 py-3 text-sm font-semibold text-[#184c32]"
           role="status"
         >
-          <CheckCircle2 size={17} className="shrink-0 text-emerald-700" aria-hidden="true" />
+          <CheckCircle2 size={16} className="shrink-0" aria-hidden="true" />
           {notice}
         </p>
       )}
 
       {tab === 'tasks' && (
-        <section className="grid gap-5 lg:grid-cols-[0.85fr_1.15fr]">
-          <form onSubmit={addTask} className="glass-card space-y-4 p-5 sm:p-6">
-            <h2 className="text-lg font-bold text-gray-900">{t.farmTools.addTaskTitle}</h2>
-            <Field
-              label={t.farmTools.cropOrField}
-              name="crop"
-              required
-              placeholder={t.farmTools.cropOrFieldPlaceholder}
-            />
-            <Field
-              label={t.farmTools.taskTitle}
-              name="title"
-              required
-              placeholder={t.farmTools.taskPlaceholder}
-            />
-            <Field label={t.farmTools.dueDate} name="date" type="date" required min={today()} />
-            <button type="submit" className="btn-primary w-full inline-flex items-center justify-center gap-2">
-              <Plus size={18} aria-hidden="true" />
-              {t.farmTools.addReminderBtn}
-            </button>
-          </form>
+        <section className="grid gap-6 lg:grid-cols-[0.85fr_1.15fr]">
+          <div className="space-y-4">
+            <form onSubmit={addTask} className="surface-card space-y-4 p-5 sm:p-6">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-base font-bold text-[#17231b]">{t.farmTools.addTaskTitle}</h2>
+                <button
+                  type="button"
+                  onClick={() => setShowSchedule((p) => !p)}
+                  aria-expanded={showSchedule}
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1b4d38] hover:underline cursor-pointer"
+                >
+                  <CalendarPlus size={14} aria-hidden="true" />
+                  {t.farmTools.generateScheduleBtn}
+                </button>
+              </div>
+              <Field
+                label={t.farmTools.cropOrField}
+                name="crop"
+                required
+                placeholder={t.farmTools.cropOrFieldPlaceholder}
+              />
+              <Field
+                label={t.farmTools.taskTitle}
+                name="title"
+                required
+                placeholder={t.farmTools.taskPlaceholder}
+              />
+              <Field label={t.farmTools.dueDate} name="date" type="date" required min={today()} />
+              <button type="submit" className="btn-primary w-full">
+                <Plus size={17} aria-hidden="true" />
+                {t.farmTools.addReminderBtn}
+              </button>
+            </form>
+
+            {showSchedule && (
+              <form
+                onSubmit={handleGenerateSchedule}
+                className="surface-card space-y-4 p-5 sm:p-6 border-[#1b4d38]/30"
+              >
+                <h3 className="text-sm font-bold text-[#17231b]">
+                  {t.farmTools.generateScheduleBtn}
+                </h3>
+                <div className="space-y-1.5">
+                  <label htmlFor="sched-crop" className="block text-sm font-semibold text-[#17231b]">
+                    {t.farmTools.cropLabel}
+                  </label>
+                  <div className="relative">
+                    <select
+                      id="sched-crop"
+                      value={scheduleCrop}
+                      onChange={(e) => setScheduleCrop(e.target.value)}
+                      className="select-field"
+                    >
+                      {CROP_TYPES.map((c) => (
+                        <option key={c} value={c}>
+                          {getCropLabel(c, lang)}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown
+                      size={17}
+                      className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-[#657268]"
+                      aria-hidden="true"
+                    />
+                  </div>
+                </div>
+                <label className="block text-sm font-semibold text-[#17231b]">
+                  {t.farmTools.sowingDateLabel}
+                  <input
+                    type="date"
+                    required
+                    value={scheduleDate}
+                    onChange={(e) => setScheduleDate(e.target.value)}
+                    className="input-field mt-1.5"
+                  />
+                </label>
+                <button type="submit" className="btn-secondary w-full">
+                  <CalendarPlus size={16} aria-hidden="true" />
+                  {t.farmTools.createScheduleBtn}
+                </button>
+              </form>
+            )}
+          </div>
 
           <div className="space-y-3">
-            <h2 className="text-lg font-bold text-gray-900">{t.farmTools.tasksListTitle}</h2>
+            <h2 className="text-base font-bold text-[#17231b]">{t.farmTools.tasksListTitle}</h2>
             {data.tasks.length ? (
-              <ul className="space-y-3">
+              <ul className="surface-card divide-y divide-[#ece9df]">
                 {data.tasks.map((task) => (
-                  <li
-                    key={task.id}
-                    className="flex items-center gap-3.5 rounded-2xl border border-[#e3e6dc] bg-white p-4 shadow-xs"
-                  >
+                  <li key={task.id} className="flex items-center gap-3.5 p-4">
                     <button
                       type="button"
                       onClick={() => toggleTask(task.id)}
                       aria-label={task.done ? 'Mark task incomplete' : 'Mark task complete'}
-                      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 transition-colors cursor-pointer ${
+                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 transition-colors cursor-pointer ${
                         task.done
-                          ? 'bg-[#166534] border-[#166534] text-white'
-                          : 'border-[#9fb3a5] text-transparent hover:border-forest-600'
+                          ? 'bg-[#1b4d38] border-[#1b4d38] text-white'
+                          : 'border-[#b7bfb5] text-transparent hover:border-[#1b4d38]'
                       }`}
                     >
-                      <Check size={18} aria-hidden="true" />
+                      <Check size={16} aria-hidden="true" />
                     </button>
                     <div className="min-w-0 flex-1">
                       <p
-                        className={`text-base font-bold ${
-                          task.done ? 'text-gray-500 line-through' : 'text-gray-900'
+                        className={`text-sm sm:text-base font-semibold ${
+                          task.done ? 'text-[#657268] line-through' : 'text-[#17231b]'
                         }`}
                       >
                         {task.title}
                       </p>
-                      <p className="text-sm text-gray-600">
+                      <p className="text-xs sm:text-sm text-[#515e54]">
                         {task.crop} · {task.date}
                       </p>
                     </div>
@@ -263,9 +383,9 @@ function FarmToolsBoard({ storeKey }) {
                       type="button"
                       onClick={() => remove('tasks', task.id)}
                       aria-label="Delete task"
-                      className="flex h-11 w-11 items-center justify-center rounded-xl text-gray-500 hover:bg-red-50 hover:text-red-700 cursor-pointer"
+                      className="flex h-10 w-10 items-center justify-center rounded-xl text-[#657268] hover:bg-[#fef4f4] hover:text-[#8d1c1c] cursor-pointer"
                     >
-                      <Trash2 size={18} aria-hidden="true" />
+                      <Trash2 size={17} aria-hidden="true" />
                     </button>
                   </li>
                 ))}
@@ -278,9 +398,9 @@ function FarmToolsBoard({ storeKey }) {
       )}
 
       {tab === 'logs' && (
-        <section className="grid gap-5 lg:grid-cols-[0.85fr_1.15fr]">
-          <form onSubmit={addLog} className="glass-card space-y-4 p-5 sm:p-6">
-            <h2 className="text-lg font-bold text-gray-900">{t.farmTools.addLogTitle}</h2>
+        <section className="grid gap-6 lg:grid-cols-[0.85fr_1.15fr]">
+          <form onSubmit={addLog} className="surface-card space-y-4 p-5 sm:p-6 h-fit">
+            <h2 className="text-base font-bold text-[#17231b]">{t.farmTools.addLogTitle}</h2>
             <Field
               label={t.farmTools.cropOrField}
               name="crop"
@@ -288,7 +408,7 @@ function FarmToolsBoard({ storeKey }) {
               placeholder={t.farmTools.cropOrFieldPlaceholder}
             />
             <Field label={t.farmTools.date} name="date" type="date" required defaultValue={today()} />
-            <label className="block text-sm font-semibold text-gray-800">
+            <label className="block text-sm font-semibold text-[#17231b]">
               {t.farmTools.recordType}
               <select name="type" className="select-field mt-1.5">
                 <option value="Field work">{t.farmTools.typeFieldWork}</option>
@@ -336,44 +456,41 @@ function FarmToolsBoard({ storeKey }) {
               name="note"
               placeholder={t.farmTools.notesPlaceholder}
             />
-            <button type="submit" className="btn-primary w-full inline-flex items-center justify-center gap-2">
-              <Plus size={18} aria-hidden="true" />
+            <button type="submit" className="btn-primary w-full">
+              <Plus size={17} aria-hidden="true" />
               {t.farmTools.saveLogBtn}
             </button>
           </form>
 
           <div className="space-y-3">
-            <h2 className="text-lg font-bold text-gray-900">{t.farmTools.logsListTitle}</h2>
+            <h2 className="text-base font-bold text-[#17231b]">{t.farmTools.logsListTitle}</h2>
             {data.logs.length ? (
-              <ul className="space-y-3">
+              <ul className="surface-card divide-y divide-[#ece9df]">
                 {data.logs.map((item) => (
-                  <li
-                    key={item.id}
-                    className="rounded-2xl border border-[#e3e6dc] bg-white p-4 shadow-xs"
-                  >
+                  <li key={item.id} className="p-4">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="text-base font-bold text-gray-900">
+                        <p className="text-sm sm:text-base font-bold text-[#17231b]">
                           {item.crop} ·{' '}
                           {item.type === 'Harvest' ? t.farmTools.typeHarvest : t.farmTools.typeFieldWork}
                         </p>
-                        <p className="text-sm text-gray-600">
+                        <p className="text-xs sm:text-sm text-[#515e54]">
                           {item.date}
                           {item.quantity ? ` · ${item.quantity} ${item.unit || ''}` : ''}
                         </p>
-                        <p className="mt-2 text-sm font-semibold text-gray-800 tabular-nums">
+                        <p className="mt-1.5 text-sm font-semibold text-[#17231b] tabular-nums">
                           {t.farmTools.costMmk}: {money(item.cost)} {t.farmTools.mmk} ·{' '}
                           {t.farmTools.salesMmk}: {money(item.sales)} {t.farmTools.mmk}
                         </p>
-                        {item.note && <p className="mt-1 text-sm text-gray-600">{item.note}</p>}
+                        {item.note && <p className="mt-1 text-sm text-[#515e54]">{item.note}</p>}
                       </div>
                       <button
                         type="button"
                         onClick={() => remove('logs', item.id)}
                         aria-label="Delete record"
-                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-gray-500 hover:bg-red-50 hover:text-red-700 cursor-pointer"
+                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#657268] hover:bg-[#fef4f4] hover:text-[#8d1c1c] cursor-pointer"
                       >
-                        <Trash2 size={18} aria-hidden="true" />
+                        <Trash2 size={17} aria-hidden="true" />
                       </button>
                     </div>
                   </li>
@@ -387,12 +504,9 @@ function FarmToolsBoard({ storeKey }) {
       )}
 
       {tab === 'costs' && (
-        <section className="glass-card space-y-5 p-5 sm:p-7">
-          <h2 className="text-xl font-bold text-gray-900">{t.farmTools.costsTitle}</h2>
-          <p className="max-w-3xl text-sm sm:text-base leading-relaxed text-gray-700">
-            {t.farmTools.costsBody}
-          </p>
-          <div className="grid gap-3 sm:grid-cols-3">
+        <section className="surface-card space-y-5 p-5 sm:p-7">
+          <h2 className="text-lg font-bold text-[#17231b]">{t.farmTools.costsTitle}</h2>
+          <div className="grid gap-3 sm:grid-cols-3 rounded-xl bg-[#f7f6f2] border border-[#e4e1d8] divide-y sm:divide-y-0 sm:divide-x divide-[#e4e1d8]">
             <Summary label={t.farmTools.costsLabel} value={`${money(totals.costs)} ${t.farmTools.mmk}`} />
             <Summary label={t.farmTools.salesLabel} value={`${money(totals.sales)} ${t.farmTools.mmk}`} />
             <Summary
@@ -404,25 +518,25 @@ function FarmToolsBoard({ storeKey }) {
           <button
             type="button"
             onClick={() => setTab('logs')}
-            className="btn-primary inline-flex items-center justify-center gap-2"
+            className="btn-primary"
           >
-            <Plus size={18} aria-hidden="true" />
+            <Plus size={17} aria-hidden="true" />
             {t.farmTools.addCostBtn}
           </button>
         </section>
       )}
 
       {tab === 'reports' && (
-        <section className="grid gap-5 lg:grid-cols-[0.85fr_1.15fr]">
-          <form onSubmit={addReport} className="glass-card space-y-4 p-5 sm:p-6">
-            <h2 className="text-lg font-bold text-gray-900">{t.farmTools.reportTitle}</h2>
+        <section className="grid gap-6 lg:grid-cols-[0.85fr_1.15fr]">
+          <form onSubmit={addReport} className="surface-card space-y-4 p-5 sm:p-6 h-fit">
+            <h2 className="text-base font-bold text-[#17231b]">{t.farmTools.reportTitle}</h2>
             <Field
               label={t.farmTools.cropOrField}
               name="crop"
               required
               placeholder={t.farmTools.reportCropPlaceholder}
             />
-            <label className="block text-sm font-semibold text-gray-800">
+            <label className="block text-sm font-semibold text-[#17231b]">
               {t.farmTools.symptomsLabel}
               <textarea
                 name="symptoms"
@@ -432,7 +546,7 @@ function FarmToolsBoard({ storeKey }) {
                 placeholder={t.farmTools.symptomsPlaceholder}
               />
             </label>
-            <label className="block text-sm font-semibold text-gray-800">
+            <label className="block text-sm font-semibold text-[#17231b]">
               {t.farmTools.severityLabel}
               <select name="severity" className="select-field mt-1.5">
                 <option value="Mild">{t.farmTools.severityMild}</option>
@@ -442,11 +556,11 @@ function FarmToolsBoard({ storeKey }) {
             </label>
 
             <div className="space-y-1.5">
-              <span className="block text-sm font-semibold text-gray-800">
+              <span className="block text-sm font-semibold text-[#17231b]">
                 {t.farmTools.photoLabel}
               </span>
-              <label className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-[#bfc9b4] bg-[#fafbf8] px-4 py-3 text-sm font-semibold text-forest-800 hover:border-forest-500 hover:bg-[#eff7f1] transition-colors cursor-pointer">
-                <Camera size={18} aria-hidden="true" />
+              <label className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-[#cfcbb9] bg-[#f7f6f2] px-4 py-2.5 text-sm font-semibold text-[#17231b] hover:bg-[#ece9df] transition-colors cursor-pointer">
+                <Camera size={17} aria-hidden="true" />
                 <span className="truncate">
                   {selectedFileName || t.farmTools.choosePhotoBtn}
                 </span>
@@ -461,50 +575,53 @@ function FarmToolsBoard({ storeKey }) {
               </label>
             </div>
 
-            <p className="flex items-start gap-2 rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs leading-relaxed text-amber-900">
-              <AlertTriangle size={15} className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
-              <span>{t.farmTools.reportWarning}</span>
-            </p>
-
-            <button type="submit" className="btn-primary w-full inline-flex items-center justify-center gap-2">
-              <Camera size={18} aria-hidden="true" />
+            <button type="submit" className="btn-primary w-full">
+              <Camera size={17} aria-hidden="true" />
               {t.farmTools.saveReportBtn}
             </button>
           </form>
 
           <div className="space-y-3">
-            <h2 className="text-lg font-bold text-gray-900">{t.farmTools.reportsListTitle}</h2>
+            <h2 className="text-base font-bold text-[#17231b]">{t.farmTools.reportsListTitle}</h2>
             {data.reports.length ? (
-              <ul className="space-y-3">
+              <ul className="surface-card divide-y divide-[#ece9df]">
                 {data.reports.map((report) => (
-                  <li
-                    key={report.id}
-                    className="rounded-2xl border border-[#e3e6dc] bg-white p-4 shadow-xs"
-                  >
+                  <li key={report.id} className="p-4">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="text-base font-bold text-gray-900">
+                        <p className="text-sm sm:text-base font-bold text-[#17231b]">
                           {report.crop} · {report.severity}
                         </p>
-                        <p className="text-sm text-gray-600">{report.date}</p>
-                        <p className="mt-2 text-sm text-gray-800 leading-relaxed">
+                        <p className="text-xs sm:text-sm text-[#515e54]">{report.date}</p>
+                        <p className="mt-2 text-sm text-[#17231b] leading-relaxed">
                           {report.symptoms}
                         </p>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => remove('reports', report.id)}
-                        aria-label="Delete report"
-                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-gray-500 hover:bg-red-50 hover:text-red-700 cursor-pointer"
-                      >
-                        <Trash2 size={18} aria-hidden="true" />
-                      </button>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => handleShareReport(report)}
+                          className="btn-secondary min-h-9 px-2.5 py-1.5 text-xs"
+                          aria-label={`${t.farmTools.shareReport} ${report.crop}`}
+                        >
+                          <Share2 size={14} aria-hidden="true" />
+                          <span>{t.farmTools.shareReport}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => remove('reports', report.id)}
+                          aria-label="Delete report"
+                          className="flex h-9 w-9 items-center justify-center rounded-xl text-[#657268] hover:bg-[#fef4f4] hover:text-[#8d1c1c] cursor-pointer"
+                        >
+                          <Trash2 size={16} aria-hidden="true" />
+                        </button>
+                      </div>
                     </div>
                     {report.photo && (
                       <img
                         src={report.photo}
                         alt={`Crop problem reported for ${report.crop}`}
-                        className="mt-3 max-h-64 w-full rounded-2xl object-cover"
+                        className="mt-3 max-h-64 w-full rounded-xl object-cover"
                       />
                     )}
                   </li>
@@ -516,21 +633,19 @@ function FarmToolsBoard({ storeKey }) {
           </div>
         </section>
       )}
-
-      <p className="text-xs text-gray-600">{t.farmTools.deviceOnlyNote}</p>
     </div>
   );
 }
 
 export default function FarmTools() {
   const { user } = useAuth();
-  const storeKey = keyFor(user);
+  const storeKey = farmToolsKeyFor(user);
   return <FarmToolsBoard key={storeKey} storeKey={storeKey} />;
 }
 
 function Field({ label, name, type = 'text', ...props }) {
   return (
-    <label className="block text-sm font-semibold text-gray-800">
+    <label className="block text-base font-semibold text-[#17231b]">
       {label}
       <input name={name} type={type} className="input-field mt-1.5" {...props} />
     </label>
@@ -540,13 +655,13 @@ function Field({ label, name, type = 'text', ...props }) {
 function Summary({ label, value, highlight }) {
   const valColor =
     highlight === 'positive'
-      ? 'text-[#166534]'
+      ? 'text-[#1b4d38]'
       : highlight === 'negative'
-        ? 'text-[#991b1b]'
-        : 'text-gray-900';
+        ? 'text-[#8d1c1c]'
+        : 'text-[#17231b]';
   return (
-    <div className="rounded-2xl border border-[#e3e6dc] bg-white p-4 sm:p-5 shadow-xs">
-      <p className="text-xs sm:text-sm font-semibold text-gray-600">{label}</p>
+    <div className="p-4 sm:p-5">
+      <p className="text-sm font-medium text-[#515e54] leading-snug">{label}</p>
       <p className={`mt-1 text-xl sm:text-2xl font-bold tabular-nums ${valColor}`}>{value}</p>
     </div>
   );
@@ -554,8 +669,8 @@ function Summary({ label, value, highlight }) {
 
 function Empty({ children }) {
   return (
-    <p className="rounded-2xl border-2 border-dashed border-[#cfd5c7] bg-white p-6 text-sm text-gray-600">
+    <div className="surface-card p-6 text-sm text-[#515e54]">
       {children}
-    </p>
+    </div>
   );
 }

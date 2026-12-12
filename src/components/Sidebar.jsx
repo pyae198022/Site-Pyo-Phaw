@@ -6,6 +6,7 @@ import {
   History,
   CalendarDays,
   LogOut,
+  MapPin,
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { BrandMark } from './BrandArt';
@@ -16,6 +17,7 @@ export default function Sidebar({ activePage, onNavigate, onLogout, user }) {
 
   const items = [
     { id: 'dashboard', label: t.navFull.dashboard, icon: LayoutDashboard },
+    { id: 'myFarms', label: t.navFull.myFarms, icon: MapPin },
     { id: 'cropType', label: t.navFull.cropType, icon: Sprout },
     { id: 'cropYield', label: t.navFull.cropYield, icon: Wheat },
     { id: 'farmTools', label: t.navFull.farmTools, icon: CalendarDays },
@@ -47,7 +49,7 @@ export default function Sidebar({ activePage, onNavigate, onLogout, user }) {
               type="button"
               onClick={() => onNavigate(id)}
               aria-current={active ? 'page' : undefined}
-              className={`group relative flex min-h-11 w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-sm transition-all cursor-pointer ${
+              className={`group relative flex min-h-12 w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-[15px] leading-snug transition-all cursor-pointer ${
                 active
                   ? 'bg-white font-semibold text-[#17231b] shadow-[0_1px_2px_rgba(23,35,27,0.06)] border border-[#e4e1d8]'
                   : 'font-medium text-[#515e54] hover:bg-white/60 hover:text-[#17231b]'

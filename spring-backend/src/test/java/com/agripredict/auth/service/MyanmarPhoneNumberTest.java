@@ -39,6 +39,12 @@ class MyanmarPhoneNumberTest {
     }
 
     @Test
+    void acceptsTenDigitNationalMobile() {
+        assertThat(MyanmarPhoneNumber.normalize("0912345678"))
+                .isEqualTo("+95912345678");
+    }
+
+    @Test
     void rejectsBlankInput() {
         assertThatThrownBy(() -> MyanmarPhoneNumber.normalize(null))
                 .isInstanceOf(PhoneNumberInvalidException.class)
@@ -51,13 +57,32 @@ class MyanmarPhoneNumberTest {
     void rejectsNonNumericInput() {
         assertThatThrownBy(() -> MyanmarPhoneNumber.normalize("not-a-phone"))
                 .isInstanceOf(PhoneNumberInvalidException.class)
-                .hasMessage("Enter a valid phone number");
+                .hasMessage("Enter a valid Myanmar phone number starting with 09");
     }
 
     @Test
     void rejectsNumbersThatAreTooShort() {
         assertThatThrownBy(() -> MyanmarPhoneNumber.normalize("12345"))
                 .isInstanceOf(PhoneNumberInvalidException.class)
-                .hasMessageContaining("Enter a valid phone number");
+                .hasMessageContaining("Myanmar phone number");
+    }
+
+    @Test
+    void rejectsForeignNumbers() {
+        assertThatThrownBy(() -> MyanmarPhoneNumber.normalize("+14155552671"))
+                .isInstanceOf(PhoneNumberInvalidException.class)
+                .hasMessage("Enter a Myanmar phone number starting with 09");
+        assertThatThrownBy(() -> MyanmarPhoneNumber.normalize("+669699644730"))
+                .isInstanceOf(PhoneNumberInvalidException.class);
+        assertThatThrownBy(() -> MyanmarPhoneNumber.normalize("0014155552671"))
+                .isInstanceOf(PhoneNumberInvalidException.class);
+    }
+
+    @Test
+    void rejectsNonMyanmarCountryCode() {
+        assertThatThrownBy(() -> MyanmarPhoneNumber.normalize("447911123456"))
+                .isInstanceOf(PhoneNumberInvalidException.class);
+        assertThatThrownBy(() -> MyanmarPhoneNumber.normalize("+44 7911 123456"))
+                .isInstanceOf(PhoneNumberInvalidException.class);
     }
 }

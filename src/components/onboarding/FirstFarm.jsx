@@ -179,7 +179,7 @@ export default function FirstFarm({ onComplete }) {
   return (
     <form
       onSubmit={handleSubmit}
-      className="surface-card space-y-6 p-6 sm:p-8 w-full"
+      className="surface-card space-y-5 p-6 sm:p-8 w-full"
       aria-labelledby="first-farm-heading"
     >
       <div className="flex items-center gap-3">
@@ -189,14 +189,9 @@ export default function FirstFarm({ onComplete }) {
         <div className="h-1 flex-1 rounded-full bg-[#1b4d38]" />
       </div>
 
-      <div>
-        <h1 id="first-farm-heading" className="text-2xl font-bold text-[#17231b]">
-          {t.onboarding.farmTitle}
-        </h1>
-        <p className="mt-1.5 text-sm text-[#515e54] leading-relaxed">
-          {t.onboarding.farmSubtitle}
-        </p>
-      </div>
+      <h1 id="first-farm-heading" className="text-2xl font-bold text-[#17231b]">
+        {t.onboarding.farmTitle}
+      </h1>
 
       {error && (
         <div
@@ -275,9 +270,8 @@ export default function FirstFarm({ onComplete }) {
           disabled={!inputs.regionId || loadingTownships}
         />
 
-        <div className="rounded-xl border border-[#e4e1d8] bg-[#f7f6f2] p-4 space-y-2.5">
-          <p className="text-sm font-semibold text-[#17231b]">{t.onboarding.gpsTitle}</p>
-          <div className="flex flex-wrap items-center gap-3">
+        <div className="rounded-xl border border-[#e4e1d8] bg-[#f7f6f2] p-3.5 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <button
               type="button"
               onClick={handleDetectLocation}
@@ -336,7 +330,6 @@ export default function FirstFarm({ onComplete }) {
                   className="input-field py-2 text-sm"
                 />
               </div>
-              <p className="col-span-2 text-xs text-[#657268]">{t.onboarding.gpsHint}</p>
             </div>
           )}
         </div>

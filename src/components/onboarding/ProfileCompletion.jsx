@@ -59,7 +59,7 @@ export default function ProfileCompletion({ onComplete }) {
   return (
     <form
       onSubmit={handleSubmit}
-      className="surface-card space-y-6 p-6 sm:p-8 w-full"
+      className="surface-card space-y-5 p-6 sm:p-8 w-full"
       aria-labelledby="profile-heading"
     >
       <div className="flex items-center gap-3">
@@ -71,14 +71,9 @@ export default function ProfileCompletion({ onComplete }) {
         </div>
       </div>
 
-      <div>
-        <h1 id="profile-heading" className="text-2xl font-bold text-[#17231b]">
-          {t.onboarding.profileTitle}
-        </h1>
-        <p className="mt-1.5 text-sm text-[#515e54] leading-relaxed">
-          {t.onboarding.profileSubtitle}
-        </p>
-      </div>
+      <h1 id="profile-heading" className="text-2xl font-bold text-[#17231b]">
+        {t.onboarding.profileTitle}
+      </h1>
 
       {error && (
         <div

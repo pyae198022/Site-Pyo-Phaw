@@ -20,7 +20,7 @@ export default function LanguageToggle({ variant = 'light', className = '' }) {
         type="button"
         onClick={() => setLang('my')}
         aria-pressed={lang === 'my'}
-        className={`min-h-8 px-2.5 py-1 rounded-[0.6rem] text-xs font-semibold transition-all cursor-pointer ${
+        className={`min-h-11 px-3.5 py-1.5 rounded-[0.7rem] text-sm font-bold transition-all cursor-pointer ${
           lang === 'my'
             ? isDark
               ? 'bg-white text-[#17231b] shadow-xs'
@@ -36,7 +36,7 @@ export default function LanguageToggle({ variant = 'light', className = '' }) {
         type="button"
         onClick={() => setLang('en')}
         aria-pressed={lang === 'en'}
-        className={`min-h-8 px-2.5 py-1 rounded-[0.6rem] text-xs font-semibold transition-all cursor-pointer ${
+        className={`min-h-11 px-3.5 py-1.5 rounded-[0.7rem] text-sm font-bold transition-all cursor-pointer ${
           lang === 'en'
             ? isDark
               ? 'bg-white text-[#17231b] shadow-xs'

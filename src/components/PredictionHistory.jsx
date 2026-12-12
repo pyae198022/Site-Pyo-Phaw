@@ -1,16 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  History,
   RefreshCw,
   ChevronLeft,
   ChevronRight,
-  Inbox,
   AlertCircle,
   Sprout,
   Wheat,
-  CheckCircle2,
-  Clock,
-  XCircle,
 } from 'lucide-react';
 import { fetchPredictionHistory, humanizeApiError } from '../services/apiService';
 import { useAuth } from '../context/AuthContext';
@@ -77,21 +72,18 @@ export default function PredictionHistory() {
     if (status === 'SUCCESS') {
       return {
         label: t.history.statusSuccess,
-        cls: 'bg-emerald-50 text-emerald-800 border-emerald-200',
-        Icon: CheckCircle2,
+        cls: 'bg-[#eff7f1] text-[#184c32] border-[#cde2d2]',
       };
     }
     if (status === 'FAILED') {
       return {
         label: t.history.statusFailed,
-        cls: 'bg-red-50 text-red-800 border-red-200',
-        Icon: XCircle,
+        cls: 'bg-[#fef4f4] text-[#8d1c1c] border-[#f4c7c7]',
       };
     }
     return {
       label: t.history.statusPending,
-      cls: 'bg-amber-50 text-amber-800 border-amber-200',
-      Icon: Clock,
+      cls: 'bg-[#fdf8eb] text-[#724b10] border-[#efe0b3]',
     };
   };
 
@@ -115,22 +107,18 @@ export default function PredictionHistory() {
   return (
     <div className="page-shell">
       <PageHeader
-        icon={History}
         title={t.history.title}
         subtitle={
-          totalElements > 0
-            ? `${totalElements} ${t.history.countSuffix}`
-            : t.history.subtitleEmpty
+          totalElements > 0 ? `${totalElements} ${t.history.countSuffix}` : t.history.subtitleEmpty
         }
-        gradient="from-[#5b3b30] to-[#87553f]"
         actions={
           <button
             type="button"
             onClick={() => load(page)}
             disabled={loading}
-            className="btn-secondary inline-flex items-center gap-2 text-sm py-2.5 px-4"
+            className="btn-secondary"
           >
-            <RefreshCw size={16} className={loading ? 'animate-spin' : ''} aria-hidden="true" />
+            <RefreshCw size={15} className={loading ? 'animate-spin' : ''} aria-hidden="true" />
             {t.history.refresh}
           </button>
         }
@@ -139,39 +127,32 @@ export default function PredictionHistory() {
       {error && (
         <div
           role="alert"
-          className="flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+          className="flex items-start gap-2.5 rounded-xl border border-[#f4c7c7] bg-[#fef4f4] px-4 py-3 text-sm text-[#8d1c1c]"
         >
-          <AlertCircle size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
+          <AlertCircle size={17} className="mt-0.5 shrink-0" aria-hidden="true" />
           <p>{error}</p>
         </div>
       )}
 
       {loading && !data && (
-        <div className="glass-card p-10 text-center text-base font-medium text-gray-700">
+        <div className="surface-card p-10 text-center text-sm font-medium text-[#515e54]">
           {t.history.loading}
         </div>
       )}
 
       {!loading && !error && items.length === 0 && (
-        <div className="glass-card p-10 sm:p-12 text-center">
-          <div className="w-14 h-14 mx-auto rounded-2xl bg-[#f4f6ef] text-gray-500 flex items-center justify-center">
-            <Inbox size={26} aria-hidden="true" />
-          </div>
-          <h2 className="mt-4 text-lg font-bold text-gray-900">{t.history.emptyTitle}</h2>
-          <p className="mt-1.5 text-sm text-gray-600 max-w-md mx-auto leading-relaxed">
-            {t.history.emptyBody}
-          </p>
+        <div className="surface-card p-10 text-center">
+          <p className="text-base font-semibold text-[#515e54]">{t.history.emptyTitle}</p>
         </div>
       )}
 
       {items.length > 0 && (
         <div className="space-y-4">
-          <ul className="space-y-3">
+          <ul className="surface-card divide-y divide-[#ece9df]">
             {items.map((item) => {
               const isCrop = item.predictionType === 'CROP_RECOMMENDATION';
               const TypeIcon = isCrop ? Sprout : Wheat;
               const statusMeta = getStatusMeta(item.status);
-              const StatusIcon = statusMeta.Icon;
               const input = item.inputSnapshot || {};
               const contextParts = [
                 input.region ? getRegionLabel(input.region, lang) : null,
@@ -182,47 +163,43 @@ export default function PredictionHistory() {
               return (
                 <li
                   key={item.id}
-                  className="glass-card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                  className="p-4 sm:px-6 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                 >
                   <div className="flex items-start gap-3.5 min-w-0">
-                    <span
-                      className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${
-                        isCrop ? 'bg-[#e7f3eb] text-[#164b36]' : 'bg-[#fdf1d6] text-[#8c4f0d]'
-                      }`}
+                    <TypeIcon
+                      size={20}
+                      className={`mt-1 shrink-0 ${isCrop ? 'text-[#1b4d38]' : 'text-[#b46914]'}`}
                       aria-hidden="true"
-                    >
-                      <TypeIcon size={22} />
-                    </span>
+                    />
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-xs font-bold text-gray-600">
+                        <span className="text-xs font-medium text-[#515e54]">
                           {isCrop ? t.history.cropRec : t.history.yieldPred}
                         </span>
                         <span
-                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${statusMeta.cls}`}
+                          className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border ${statusMeta.cls}`}
                         >
-                          <StatusIcon size={12} aria-hidden="true" />
                           {statusMeta.label}
                         </span>
                       </div>
 
-                      <p className="mt-1 text-lg font-bold text-gray-900">
+                      <p className="mt-0.5 text-base sm:text-lg font-bold text-[#17231b]">
                         {renderResultSummary(item)}
                       </p>
 
                       {contextParts.length > 0 && (
-                        <p className="mt-1 text-xs sm:text-sm text-gray-600">
+                        <p className="mt-0.5 text-xs sm:text-sm text-[#515e54]">
                           {contextParts.join(' · ')}
                         </p>
                       )}
 
                       {item.status === 'FAILED' && item.errorMessage && (
-                        <p className="mt-1 text-xs text-red-700">{item.errorMessage}</p>
+                        <p className="mt-1 text-xs text-[#8d1c1c]">{item.errorMessage}</p>
                       )}
                     </div>
                   </div>
 
-                  <p className="text-xs font-medium text-gray-600 sm:text-right shrink-0">
+                  <p className="text-xs font-medium text-[#657268] sm:text-right shrink-0">
                     {formatDate(item.createdAt, lang)}
                   </p>
                 </li>
@@ -230,8 +207,8 @@ export default function PredictionHistory() {
             })}
           </ul>
 
-          <div className="glass-card flex items-center justify-between px-4 sm:px-5 py-3.5">
-            <p className="text-sm font-medium text-gray-700">
+          <div className="flex items-center justify-between px-1">
+            <p className="text-sm font-medium text-[#515e54]">
               {t.history.page} {((data && data.page) ?? 0) + 1} {t.history.of}{' '}
               {Math.max(totalPages, 1)}
             </p>
@@ -240,19 +217,19 @@ export default function PredictionHistory() {
                 type="button"
                 onClick={() => setPage((p) => Math.max(p - 1, 0))}
                 disabled={loading || page === 0}
-                className="inline-flex min-h-11 items-center gap-1 px-3.5 rounded-xl border border-[#cfd5c7] bg-white text-sm font-semibold text-gray-800 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                className="btn-secondary min-h-10 px-3 py-1.5 text-xs disabled:opacity-40"
               >
-                <ChevronLeft size={16} aria-hidden="true" />
+                <ChevronLeft size={15} aria-hidden="true" />
                 {t.history.prev}
               </button>
               <button
                 type="button"
                 onClick={() => setPage((p) => Math.min(p + 1, totalPages - 1))}
                 disabled={loading || page >= totalPages - 1}
-                className="inline-flex min-h-11 items-center gap-1 px-3.5 rounded-xl border border-[#cfd5c7] bg-white text-sm font-semibold text-gray-800 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                className="btn-secondary min-h-10 px-3 py-1.5 text-xs disabled:opacity-40"
               >
                 {t.history.next}
-                <ChevronRight size={16} aria-hidden="true" />
+                <ChevronRight size={15} aria-hidden="true" />
               </button>
             </div>
           </div>

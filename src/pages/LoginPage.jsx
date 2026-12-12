@@ -3,7 +3,8 @@ import { Eye, EyeOff, AlertCircle } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import LanguageToggle from '../components/LanguageToggle';
-import { BrandMark, RiceTerraceIllustration } from '../components/BrandArt';
+import { BrandMark } from '../components/BrandArt';
+import farmerPhoto from '../assets/myanmar-farmer.jpg';
 import { isLegacyEmailIdentifier, normalizeMyanmarPhone } from '../utils/phone';
 
 function LoginForm({ onNavigate }) {
@@ -44,17 +45,12 @@ function LoginForm({ onNavigate }) {
   return (
     <form
       onSubmit={handleSubmit}
-      className="surface-card p-6 sm:p-8 space-y-6 w-full"
+      className="surface-card p-6 sm:p-8 space-y-5 w-full"
       aria-labelledby="login-heading"
     >
-      <div>
-        <h1 id="login-heading" className="text-2xl font-bold text-[#17231b]">
-          {t.auth.welcomeBack}
-        </h1>
-        <p className="mt-1.5 text-sm text-[#515e54] leading-relaxed">
-          {t.auth.loginHint}
-        </p>
-      </div>
+      <h1 id="login-heading" className="text-2xl font-bold text-[#17231b]">
+        {t.auth.welcomeBack}
+      </h1>
 
       {error && (
         <div
@@ -68,12 +64,9 @@ function LoginForm({ onNavigate }) {
 
       <div className="space-y-4">
         <div>
-          <label htmlFor="login-phone" className="block text-sm font-semibold text-[#17231b] mb-1">
+          <label htmlFor="login-phone" className="block text-sm font-semibold text-[#17231b] mb-1.5">
             {t.auth.phoneLabel}
           </label>
-          <p id="login-phone-hint" className="text-xs text-[#657268] mb-2">
-            {t.auth.phoneHint}
-          </p>
           <input
             id="login-phone"
             name="phone"
@@ -84,13 +77,13 @@ function LoginForm({ onNavigate }) {
             autocapitalize="none"
             spellcheck="false"
             enterkeyhint="next"
-            aria-describedby="login-phone-hint"
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
             required
             className="input-field"
             placeholder="09 123 456 789"
           />
+          <p className="mt-1.5 text-sm leading-relaxed text-[#515e54]">{t.auth.phoneHint}</p>
         </div>
 
         <div>
@@ -123,11 +116,11 @@ function LoginForm({ onNavigate }) {
         </div>
       </div>
 
-      <button type="submit" disabled={submitting} className="btn-primary w-full">
+      <button type="submit" disabled={submitting} className="btn-primary w-full min-h-14 text-lg">
         {submitting ? t.auth.signingIn : t.auth.signInBtn}
       </button>
 
-      <p className="text-center text-sm text-[#515e54] pt-2 border-t border-[#ece9df]">
+      <p className="text-center text-sm text-[#515e54] pt-3 border-t border-[#ece9df]">
         {t.auth.noAccount}{' '}
         <button
           type="button"
@@ -145,34 +138,32 @@ export default function LoginPage({ onNavigate }) {
   const { t } = useLanguage();
 
   return (
-    <div className="min-h-dvh grid lg:grid-cols-[1fr_1.05fr] bg-[#f7f6f2]">
-      {/* Editorial Showcase Panel (Desktop) */}
-      <aside className="hidden lg:flex flex-col justify-between bg-[#163f2e] text-white overflow-hidden">
-        <div className="p-10 xl:p-12 space-y-8">
+    <div className="min-h-dvh grid lg:grid-cols-[1.05fr_1fr] bg-[#f7f6f2]">
+      <aside className="hidden lg:block relative overflow-hidden bg-[#163f2e] text-white">
+        <img
+          src={farmerPhoto}
+          alt="Myanmar farmer plowing a green rice paddy field near Kalaw"
+          className="absolute inset-0 h-full w-full object-cover object-center"
+        />
+        <div
+          className="absolute inset-0 bg-gradient-to-t from-[#0d261b]/85 via-[#0d261b]/15 to-[#0d261b]/60"
+          aria-hidden="true"
+        />
+        <div className="relative z-10 flex h-full flex-col justify-between p-10 xl:p-12">
           <div className="flex items-center gap-3">
-            <BrandMark variant="light" className="h-10 w-10" />
+            <BrandMark variant="light" className="h-10 w-10 shadow-sm" />
             <div>
-              <p className="text-lg font-bold tracking-tight">{t.brandName}</p>
-              <p className="text-xs text-[#bdd2c5]">{t.brandSub}</p>
+              <p className="text-lg font-bold tracking-tight text-white">{t.brandName}</p>
+              <p className="text-xs text-[#e2efe6]">{t.brandSub}</p>
             </div>
           </div>
 
-          <div className="max-w-md space-y-4 pt-6">
-            <h2 className="text-3xl font-bold leading-snug text-white">
-              {t.brandTagline}
-            </h2>
-            <p className="text-sm text-[#cde0d4] leading-relaxed">
-              {t.dashboard.subheadline}
-            </p>
-          </div>
-        </div>
-
-        <div className="w-full pt-4">
-          <RiceTerraceIllustration className="w-full h-auto block" />
+          <p className="text-xl xl:text-2xl font-bold leading-snug text-white max-w-md">
+            {t.brandTagline}
+          </p>
         </div>
       </aside>
 
-      {/* Form Column */}
       <main className="flex flex-col justify-between p-4 sm:p-8 lg:p-12">
         <div className="flex items-center justify-between gap-3 max-w-md w-full mx-auto">
           <div className="flex items-center gap-2.5 lg:invisible">
@@ -182,13 +173,18 @@ export default function LoginPage({ onNavigate }) {
           <LanguageToggle />
         </div>
 
-        <div className="max-w-md w-full mx-auto my-auto py-6">
+        <div className="max-w-md w-full mx-auto my-auto py-5 space-y-4">
+          <div className="lg:hidden overflow-hidden rounded-2xl border border-[#e4e1d8] aspect-[16/9]">
+            <img
+              src={farmerPhoto}
+              alt="Myanmar farmer working in a rice field"
+              className="h-full w-full object-cover"
+            />
+          </div>
           <LoginForm onNavigate={onNavigate} />
         </div>
 
-        <p className="text-center text-xs text-[#657268] max-w-md mx-auto">
-          {t.auth.simpleTrustBadge}
-        </p>
+        <div aria-hidden="true" />
       </main>
     </div>
   );

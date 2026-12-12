@@ -34,19 +34,15 @@ const DATASET_RANGES = {
 
 const QUICK_ACRES = [1, 3, 5, 10, 20, 50];
 
-function SelectField({ id, label, value, onChange, options, hint, placeholder }) {
+function SelectField({ id, label, value, onChange, options, placeholder }) {
   return (
-    <div className="space-y-1.5 min-w-0">
-      <div className="flex items-baseline justify-between gap-2">
-        <label htmlFor={id} className="block text-sm font-semibold text-[#17231b]">
-          {label}
-        </label>
-        {hint && (
-          <span className="text-xs font-medium text-[#1b4d38] truncate" title={hint}>
-            {hint}
-          </span>
-        )}
-      </div>
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <label
+        htmlFor={id}
+        className="block min-h-[2.75rem] text-base font-semibold leading-snug text-[#17231b]"
+      >
+        {label}
+      </label>
       <div className="relative">
         <select
           id={id}
@@ -74,7 +70,7 @@ function SelectField({ id, label, value, onChange, options, hint, placeholder })
 function SegmentedField({ label, value, onChange, options }) {
   return (
     <fieldset className="space-y-2 min-w-0">
-      <legend className="text-sm font-semibold text-[#17231b]">{label}</legend>
+      <legend className="text-base font-semibold text-[#17231b]">{label}</legend>
       <div className="segment-track w-full">
         {options.map((opt) => {
           const on = value === opt.value;
@@ -107,8 +103,6 @@ function ClimateTile({
   step,
   unit,
   typicalKey,
-  typicalText,
-  outsideText,
 }) {
   const typical = typicalKey ? DATASET_RANGES[typicalKey] : null;
   const outside = typical && (value < typical.min || value > typical.max);
@@ -155,7 +149,7 @@ function ClimateTile({
         </span>
         {typical && (
           <span className={outside ? 'text-[#894d14] font-medium' : ''}>
-            {outside ? outsideText : typicalText}: {typical.min}–{typical.max}
+            {typical.min}–{typical.max}
             {typical.unit}
           </span>
         )}
@@ -241,12 +235,12 @@ export default function PredictionForm({
   return (
     <form onSubmit={handleSubmit} className="surface-card overflow-hidden">
       <div className="p-5 sm:p-7 space-y-6">
-        <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 className="text-base sm:text-lg font-bold text-[#17231b]">
+            <h2 className="text-lg font-bold text-[#17231b]">
               {t.form.sectionTitle}
             </h2>
-            <p className="text-sm text-[#515e54] mt-0.5">{t.form.sectionSubtitle}</p>
+            <p className="mt-1 text-sm leading-relaxed text-[#515e54]">{t.form.sectionSubtitle}</p>
           </div>
           <button
             type="button"
@@ -269,44 +263,52 @@ export default function PredictionForm({
         )}
 
         {!hideVariants && (
-          <div className="space-y-2">
-            <p className="text-xs font-semibold text-[#515e54] uppercase tracking-wide">
-              Model variant
-            </p>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3" role="radiogroup" aria-label="Model variant">
-              {variantOptions.map((variant) => {
-                const available = availability
-                  ? availability[variant.id] !== false
-                  : !variant.guarded;
-                const selected = modelVariant === variant.id;
-                const disabled = available === false;
-                return (
-                  <button
-                    key={variant.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={selected}
-                    disabled={disabled}
-                    onClick={() => setModelVariant(variant.id)}
-                    className={`p-4 rounded-xl border text-left transition-all cursor-pointer ${
-                      selected
-                        ? 'border-[#1b4d38] bg-[#f4f8f5]'
-                        : disabled
-                          ? 'border-gray-200 bg-gray-50 opacity-60 cursor-not-allowed'
-                          : 'border-[#e4e1d8] bg-white hover:border-[#9ba89d]'
-                    }`}
-                  >
-                    <span className="text-sm font-semibold text-[#17231b]">{variant.name}</span>
-                    <p className="text-xs text-[#515e54] mt-1">{variant.description}</p>
-                  </button>
-                );
-              })}
-            </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3" role="radiogroup" aria-label="Model variant">
+            {variantOptions.map((variant) => {
+              const available = availability
+                ? availability[variant.id] !== false
+                : !variant.guarded;
+              const selected = modelVariant === variant.id;
+              const disabled = available === false;
+              return (
+                <button
+                  key={variant.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  disabled={disabled}
+                  onClick={() => setModelVariant(variant.id)}
+                  className={`p-4 rounded-xl border text-left transition-all cursor-pointer ${
+                    selected
+                      ? 'border-[#1b4d38] bg-[#f4f8f5]'
+                      : disabled
+                        ? 'border-gray-200 bg-gray-50 opacity-60 cursor-not-allowed'
+                        : 'border-[#e4e1d8] bg-white hover:border-[#9ba89d]'
+                  }`}
+                >
+                  <span className="text-sm font-semibold text-[#17231b]">{variant.name}</span>
+                </button>
+              );
+            })}
           </div>
         )}
 
-        {/* Primary Field Details */}
-        <div className={`grid gap-4 ${showCropType ? 'sm:grid-cols-2 lg:grid-cols-3' : 'sm:grid-cols-2'}`}>
+        <div className="flex flex-col gap-1.5 sm:flex-row sm:items-end sm:justify-between">
+          <p className="text-base font-bold text-[#1b4d38]">{t.form.stepLocation}</p>
+          {farmDefaults?.regionHint ? (
+            <p
+              className="max-w-full truncate text-sm font-medium text-[#515e54]"
+              title={farmDefaults.regionHint}
+            >
+              {farmDefaults.regionHint}
+            </p>
+          ) : null}
+        </div>
+        <div
+          className={`grid items-start gap-x-4 gap-y-4 ${
+            showCropType ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3' : 'grid-cols-1 sm:grid-cols-2'
+          }`}
+        >
           <SelectField
             id={`${uid}-region`}
             label={t.form.region}
@@ -314,7 +316,6 @@ export default function PredictionForm({
             onChange={(v) => updateField('region', v)}
             options={regionOptions}
             placeholder={t.form.selectPlaceholder}
-            hint={farmDefaults?.regionHint || null}
           />
           <SelectField
             id={`${uid}-soil`}
@@ -337,6 +338,7 @@ export default function PredictionForm({
         </div>
 
         <div className="grid sm:grid-cols-2 gap-5 pt-2 border-t border-[#ece9df]">
+          <p className="sm:col-span-2 text-base font-bold text-[#1b4d38]">{t.form.stepConditions}</p>
           <SegmentedField
             label={t.form.waterSource}
             value={inputs.waterSource}
@@ -351,14 +353,12 @@ export default function PredictionForm({
           />
         </div>
 
-        {/* Planted Area */}
         <div className="space-y-2.5 pt-2 border-t border-[#ece9df]">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <label htmlFor={`${uid}-acre-num`} className="text-sm font-semibold text-[#17231b]">
-              {t.form.sownAcre}
-            </label>
-            <span className="text-xs text-[#657268]">{t.form.sownAcreHint}</span>
-          </div>
+          <p className="text-base font-bold text-[#1b4d38]">{t.form.stepArea}</p>
+          <label htmlFor={`${uid}-acre-num`} className="block text-base font-semibold text-[#17231b]">
+            {t.form.sownAcre}
+          </label>
+          <p className="text-sm text-[#515e54]">{t.form.sownAcreHint}</p>
 
           <div className="flex flex-wrap items-center gap-3">
             <div className="inline-flex items-center rounded-xl border border-[#cfcbb9] bg-white p-0.5">
@@ -366,9 +366,9 @@ export default function PredictionForm({
                 type="button"
                 onClick={() => adjustAcres(-1)}
                 aria-label="Decrease acres"
-                className="flex h-10 w-10 items-center justify-center rounded-lg text-[#515e54] hover:bg-[#f1efe8] hover:text-[#17231b] cursor-pointer"
+                className="flex h-12 w-12 items-center justify-center rounded-lg text-[#515e54] hover:bg-[#f1efe8] hover:text-[#17231b] cursor-pointer"
               >
-                <Minus size={16} aria-hidden="true" />
+                <Minus size={20} aria-hidden="true" />
               </button>
               <input
                 id={`${uid}-acre-num`}
@@ -389,9 +389,9 @@ export default function PredictionForm({
                 type="button"
                 onClick={() => adjustAcres(1)}
                 aria-label="Increase acres"
-                className="flex h-10 w-10 items-center justify-center rounded-lg text-[#515e54] hover:bg-[#f1efe8] hover:text-[#17231b] cursor-pointer"
+                className="flex h-12 w-12 items-center justify-center rounded-lg text-[#515e54] hover:bg-[#f1efe8] hover:text-[#17231b] cursor-pointer"
               >
-                <Plus size={16} aria-hidden="true" />
+                <Plus size={20} aria-hidden="true" />
               </button>
             </div>
 
@@ -403,7 +403,7 @@ export default function PredictionForm({
                     key={acre}
                     type="button"
                     onClick={() => updateField('sownAcre', acre)}
-                    className={`min-h-10 px-3 rounded-xl text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
+                    className={`min-h-12 px-3.5 rounded-xl text-base font-semibold transition-colors cursor-pointer ${
                       active
                         ? 'bg-[#1b4d38] text-white'
                         : 'bg-[#f1efe8] text-[#515e54] hover:bg-[#e5e1d5] hover:text-[#17231b]'
@@ -417,21 +417,17 @@ export default function PredictionForm({
           </div>
         </div>
 
-        {/* Quiet Weather Summary + Optional Adjuster */}
-        <div className="rounded-xl bg-[#f7f6f2] border border-[#e4e1d8] p-4 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="min-w-0">
-              <p className="text-sm font-semibold text-[#17231b]">{t.form.weatherSectionTitle}</p>
-              <p className="text-xs text-[#515e54] mt-0.5 tabular-nums">
-                {inputs.avgTemperature}°C · {inputs.totalRainfall} mm · {inputs.avgHumidity}% · {inputs.year}
-              </p>
-            </div>
+        <div className="rounded-xl bg-[#f7f6f2] border border-[#e4e1d8] px-4 py-4 space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <p className="text-base leading-relaxed text-[#17231b]">
+              {t.form.weatherAutoNote}
+            </p>
             <button
               type="button"
               onClick={() => setShowWeather((prev) => !prev)}
               aria-expanded={showWeather}
               aria-controls={`${uid}-climate-panel`}
-              className="btn-secondary min-h-9 px-3 py-1.5 text-xs"
+              className="btn-secondary shrink-0"
             >
               <SlidersHorizontal size={14} aria-hidden="true" />
               {showWeather ? t.form.hideWeather : t.form.adjustWeather}
@@ -453,8 +449,6 @@ export default function PredictionForm({
                 step={0.1}
                 unit="°C"
                 typicalKey="avgTemperature"
-                typicalText={t.form.typical}
-                outsideText={t.form.outsideTypical}
               />
               <ClimateTile
                 id={`${uid}-rain`}
@@ -466,8 +460,6 @@ export default function PredictionForm({
                 step={10}
                 unit="mm"
                 typicalKey="totalRainfall"
-                typicalText={t.form.typical}
-                outsideText={t.form.outsideTypical}
               />
               <ClimateTile
                 id={`${uid}-humidity`}
@@ -479,8 +471,6 @@ export default function PredictionForm({
                 step={1}
                 unit="%"
                 typicalKey="avgHumidity"
-                typicalText={t.form.typical}
-                outsideText={t.form.outsideTypical}
               />
               <ClimateTile
                 id={`${uid}-year`}
@@ -492,19 +482,17 @@ export default function PredictionForm({
                 step={1}
                 unit=""
                 typicalKey="year"
-                typicalText={t.form.typical}
-                outsideText={t.form.outsideTypical}
               />
             </div>
           )}
         </div>
       </div>
 
-      <div className="px-5 sm:px-7 py-4 bg-[#f7f6f2] border-t border-[#e4e1d8] flex items-center justify-between gap-4">
+      <div className="sticky-action px-5 sm:px-7 py-4 bg-[#f7f6f2]/95 backdrop-blur-md border-t border-[#e4e1d8]">
         <button
           type="submit"
           disabled={loading || chosenVariantUnavailable}
-          className="btn-primary w-full sm:w-auto"
+          className="btn-primary w-full min-h-14 text-lg"
         >
           {loading ? (
             <>

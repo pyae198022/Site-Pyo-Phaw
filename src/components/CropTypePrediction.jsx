@@ -2,7 +2,7 @@ import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { AlertCircle } from 'lucide-react';
 import PredictionForm, { DEFAULT_INPUTS } from './PredictionForm';
 import CropTypeResults from './CropTypeResults';
-import PageHeader, { InfoBanner, ResultsPlaceholder } from './PageHeader';
+import PageHeader, { InfoBanner } from './PageHeader';
 import { predictCropType, fetchHealth, humanizeApiError } from '../services/apiService';
 import usePredictionDefaults from '../hooks/usePredictionDefaults';
 import { mergePredictionDefaults } from '../services/predictionDefaults';
@@ -52,10 +52,7 @@ export default function CropTypePrediction({ onEstimateYield }) {
 
   return (
     <div className="page-shell-wide">
-      <PageHeader
-        title={t.form.cropPageTitle}
-        subtitle={t.form.cropPageSubtitle}
-      />
+      <PageHeader title={t.form.cropPageTitle} subtitle={t.form.cropPageSubtitle} />
 
       {error && (
         <InfoBanner icon={AlertCircle} title={t.form.predictionFailed} tone="red" role="alert">
@@ -79,9 +76,9 @@ export default function CropTypePrediction({ onEstimateYield }) {
 
       <div ref={resultsRef} aria-live="polite">
         {loading && (
-          <div className="surface-card p-10 flex flex-col items-center justify-center min-h-[180px]">
-            <div className="w-9 h-9 border-3 border-[#d8e3db] border-t-[#1b4d38] rounded-full animate-spin mb-3" />
-            <p className="text-sm font-semibold text-[#17231b]">{t.form.analyzingCrop}</p>
+          <div className="surface-card p-8 flex flex-col items-center justify-center min-h-[140px]">
+            <div className="w-8 h-8 border-3 border-[#d8e3db] border-t-[#1b4d38] rounded-full animate-spin mb-3" />
+            <p className="text-sm font-semibold text-[#17231b]">{t.form.processing}</p>
           </div>
         )}
         {result && !loading && (
@@ -89,12 +86,6 @@ export default function CropTypePrediction({ onEstimateYield }) {
             result={result}
             inputs={inputs}
             onEstimateYield={onEstimateYield}
-          />
-        )}
-        {!result && !loading && (
-          <ResultsPlaceholder
-            title={t.form.noCropResultTitle}
-            hint={t.form.noCropResultHint}
           />
         )}
       </div>

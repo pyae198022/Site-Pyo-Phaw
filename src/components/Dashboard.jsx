@@ -7,39 +7,89 @@ import {
   LocateFixed,
   Sprout,
   Sun,
-  Thermometer,
   Wind,
   Wheat,
   RefreshCw,
   AlertCircle,
   CalendarDays,
   History,
+  Check,
+  CheckCircle2,
+  Clock,
+  Plus,
+  MapPin,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
-import { getWeatherDescription } from '../i18n/translations';
-import { WeatherSkyArt } from './BrandArt';
+import { getShortWeekday, getWeatherDescription } from '../i18n/translations';
+import {
+  farmToolsKeyFor,
+  pickActiveFarm,
+  readFarmToolsStore,
+  writeFarmToolsStore,
+} from '../services/farmStore';
+import {
+  getTaskWeatherStatus,
+  getWeatherTodoItems,
+} from '../services/weatherTaskRecommendations';
+import { InfoBanner } from './PageHeader';
 
 const WEATHER_URL = 'https://api.open-meteo.com/v1/forecast';
+const GUIDE_KEY = 'site-pyo-phaw-guide-dismissed';
 
-function readPendingTasks(user) {
-  try {
-    const key = `site-pyo-phaw-farm-tools:${user?.id || user?.phone || user?.email || 'farmer'}`;
-    const saved = JSON.parse(localStorage.getItem(key) || '{"tasks":[]}');
-    return Array.isArray(saved.tasks) ? saved.tasks.filter((task) => !task.done) : [];
-  } catch {
-    return [];
-  }
+function StartHereGuide() {
+  const { t, lang } = useLanguage();
+  const [open, setOpen] = useState(() => {
+    try {
+      return localStorage.getItem(GUIDE_KEY) !== '1';
+    } catch {
+      return true;
+    }
+  });
+
+  if (!open) return null;
+
+  const steps = [t.dashboard.howTo1, t.dashboard.howTo2, t.dashboard.howTo3];
+  const numerals = lang === 'my' ? ['၁', '၂', '၃'] : ['1', '2', '3'];
+
+  return (
+    <section className="surface-card p-4 sm:p-5 space-y-3.5" aria-labelledby="start-here-title">
+      <h2 id="start-here-title" className="text-lg font-bold text-[#17231b]">
+        {t.dashboard.howToTitle}
+      </h2>
+      <ol className="space-y-3">
+        {steps.map((text, index) => (
+          <li key={text} className="flex items-start gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#1b4d38] text-base font-bold text-white">
+              {numerals[index]}
+            </span>
+            <p className="pt-1 text-base leading-relaxed text-[#17231b]">{text}</p>
+          </li>
+        ))}
+      </ol>
+      <button
+        type="button"
+        onClick={() => {
+          try {
+            localStorage.setItem(GUIDE_KEY, '1');
+          } catch {
+            /* Keep the guide visible if storage is blocked. */
+          }
+          setOpen(false);
+        }}
+        className="btn-secondary w-full sm:w-auto"
+      >
+        {t.dashboard.howToDismiss}
+      </button>
+    </section>
+  );
 }
 
-function WeatherCard({ token, user }) {
+function WeatherCard({ token, weather, onWeatherLoaded }) {
   const { t, lang } = useLanguage();
-  const [weather, setWeather] = useState(null);
   const [location, setLocation] = useState('');
-  const [status, setStatus] = useState('idle');
+  const [status, setStatus] = useState(weather ? 'loaded' : 'idle');
   const [message, setMessage] = useState('');
-
-  const cropTasks = useMemo(() => readPendingTasks(user), [user]);
 
   const loadWeather = async (coords) => {
     setStatus('loading');
@@ -49,15 +99,15 @@ function WeatherCard({ token, user }) {
         latitude: String(coords.latitude),
         longitude: String(coords.longitude),
         current:
-          'temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m',
-        daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max',
+          'temperature_2m,relative_humidity_2m,is_day,precipitation,weather_code,wind_speed_10m',
+        daily: 'temperature_2m_max,temperature_2m_min,precipitation_probability_max',
         timezone: 'auto',
         forecast_days: '3',
       });
       const response = await fetch(`${WEATHER_URL}?${query}`);
       if (!response.ok) throw new Error(t.dashboard.weatherErrorTitle);
       const data = await response.json();
-      setWeather(data);
+      onWeatherLoaded(data);
       setLocation(coords.label || '');
       setStatus('loaded');
       localStorage.setItem('site-pyo-phaw-location', JSON.stringify(coords));
@@ -74,7 +124,7 @@ function WeatherCard({ token, user }) {
       return;
     }
     setStatus('loading');
-    setMessage(t.dashboard.checkingWeather);
+    setMessage('');
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => loadWeather({ latitude: coords.latitude, longitude: coords.longitude }),
       () => {
@@ -93,14 +143,21 @@ function WeatherCard({ token, user }) {
           headers: { Authorization: `Bearer ${token}` },
         });
         const farms = response.ok ? await response.json() : [];
-        const farm = farms.find((item) => item.latitude != null && item.longitude != null);
-        if (active && farm) {
+        const activeFarm = pickActiveFarm(farms);
+        const farmWithCoords =
+          activeFarm?.latitude != null && activeFarm?.longitude != null
+            ? activeFarm
+            : farms.find((item) => item.latitude != null && item.longitude != null);
+        if (active && farmWithCoords) {
           loadWeather({
-            latitude: farm.latitude,
-            longitude: farm.longitude,
-            label: farm.name || '',
+            latitude: farmWithCoords.latitude,
+            longitude: farmWithCoords.longitude,
+            label: farmWithCoords.name || '',
           });
           return;
+        }
+        if (active && activeFarm?.name) {
+          setLocation(activeFarm.name);
         }
       } catch {
         /* Fall back to saved device location. */
@@ -120,185 +177,304 @@ function WeatherCard({ token, user }) {
   }, [token]);
 
   const current = weather?.current;
-  const rain =
-    current?.precipitation > 0 || weather?.daily?.precipitation_probability_max?.[0] >= 60;
-  const upcomingTask = cropTasks.find((task) => {
-    const daysAway = (new Date(`${task.date}T12:00:00`) - new Date()) / 86400000;
-    return daysAway >= -0.5 && daysAway <= 3;
-  });
-  const taskForecastIndex = upcomingTask
-    ? weather?.daily?.time?.indexOf(upcomingTask.date) ?? -1
-    : -1;
-  const rainForTask =
-    taskForecastIndex >= 0
-      ? (taskForecastIndex === 0 && current?.precipitation > 0) ||
-        weather?.daily?.precipitation_probability_max?.[taskForecastIndex] >= 60
-      : rain;
-
   const displayLocation = location || t.dashboard.weatherLocationDefault;
 
   return (
     <section
-      className="relative overflow-hidden rounded-2xl bg-[#163f2e] text-white shadow-[0_14px_34px_-14px_rgba(20,52,38,0.45)]"
+      className="rounded-2xl bg-[#163f2e] text-white shadow-[0_14px_34px_-14px_rgba(20,52,38,0.42)] p-5 sm:p-6 space-y-5"
       aria-labelledby="weather-title"
     >
-      <div className="pointer-events-none absolute right-0 bottom-0 w-72 h-48 hidden sm:block">
-        <WeatherSkyArt isRain={Boolean(rain)} />
+      <div className="flex items-center justify-between gap-4">
+        <div className="min-w-0">
+          <p className="text-xs font-medium text-[#b9d3c3]">{t.dashboard.weatherLabel}</p>
+          <h2 id="weather-title" className="text-lg font-bold text-white truncate">
+            {displayLocation}
+          </h2>
+        </div>
+        {status === 'loaded' && (
+          <button
+            type="button"
+            onClick={askForLocation}
+            className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-white/10 text-white hover:bg-white/20 transition-colors cursor-pointer shrink-0"
+            aria-label={t.dashboard.refreshWeather}
+            title={t.dashboard.refreshWeather}
+          >
+            <RefreshCw size={16} aria-hidden="true" />
+          </button>
+        )}
       </div>
 
-      <div className="relative p-5 sm:p-7 space-y-6">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-[#b7d1c1]">
-              {t.dashboard.weatherLabel}
-            </p>
-            <h2 id="weather-title" className="mt-1 text-xl font-bold text-white">
-              {displayLocation}
-            </h2>
-          </div>
-          {status === 'loaded' && (
-            <button
-              type="button"
-              onClick={askForLocation}
-              className="inline-flex min-h-10 min-w-10 items-center justify-center gap-1.5 rounded-xl bg-white/10 px-3 text-xs font-semibold text-white hover:bg-white/18 transition-colors cursor-pointer"
-              aria-label={t.dashboard.refreshWeather}
-            >
-              <RefreshCw size={15} aria-hidden="true" />
-              <span className="hidden sm:inline">{t.dashboard.refreshWeather}</span>
-            </button>
-          )}
-        </div>
-
-        {status === 'loaded' && current ? (
-          <>
-            <div className="flex flex-wrap items-end justify-between gap-6">
-              <div className="flex items-center gap-4">
-                {current.is_day ? (
-                  <Sun size={42} className="text-[#f3c15b] shrink-0" aria-hidden="true" />
-                ) : (
-                  <CloudSun size={42} className="text-[#f3c15b] shrink-0" aria-hidden="true" />
-                )}
-                <div>
-                  <p className="text-5xl font-bold tracking-tight tabular-nums leading-none">
-                    {Math.round(current.temperature_2m)}°C
-                  </p>
-                  <p className="mt-1.5 text-sm text-[#d2e5d8]">
-                    {getWeatherDescription(current.weather_code, lang)}
-                  </p>
-                </div>
-              </div>
-
-              <dl className="grid grid-cols-2 sm:grid-cols-4 gap-x-6 gap-y-3 text-sm border-t sm:border-t-0 pt-4 sm:pt-0 border-white/12 w-full sm:w-auto">
-                <div>
-                  <dt className="text-xs text-[#b7d1c1] flex items-center gap-1.5">
-                    <Thermometer size={13} aria-hidden="true" />
-                    {t.dashboard.feelsLike}
-                  </dt>
-                  <dd className="font-semibold tabular-nums mt-0.5">
-                    {Math.round(current.apparent_temperature)}°C
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-[#b7d1c1] flex items-center gap-1.5">
-                    <Droplets size={13} aria-hidden="true" />
-                    {t.dashboard.humidity}
-                  </dt>
-                  <dd className="font-semibold tabular-nums mt-0.5">
-                    {current.relative_humidity_2m}%
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-[#b7d1c1] flex items-center gap-1.5">
-                    <CloudRain size={13} aria-hidden="true" />
-                    {t.dashboard.rain}
-                  </dt>
-                  <dd className="font-semibold tabular-nums mt-0.5">
-                    {current.precipitation} mm
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-[#b7d1c1] flex items-center gap-1.5">
-                    <Wind size={13} aria-hidden="true" />
-                    {t.dashboard.wind}
-                  </dt>
-                  <dd className="font-semibold tabular-nums mt-0.5">
-                    {Math.round(current.wind_speed_10m)} km/h
-                  </dd>
-                </div>
-              </dl>
-            </div>
-
-            <div className="grid gap-3 lg:grid-cols-[1.2fr_1fr] items-stretch">
-              <div className="rounded-xl bg-white/10 px-4 py-3 text-sm leading-relaxed text-white/95">
-                <span className="font-semibold text-[#f3c15b]">{t.dashboard.farmTipLabel}: </span>
-                {upcomingTask
-                  ? `${upcomingTask.crop}: ${upcomingTask.title} (${upcomingTask.date}). ${
-                      rainForTask ? t.dashboard.tipTaskRain : t.dashboard.tipTaskOk
-                    }`
-                  : rain
-                    ? t.dashboard.tipRain
-                    : t.dashboard.tipDry}
-              </div>
-
-              <div className="grid grid-cols-3 gap-2">
-                {weather.daily.time.map((date, index) => (
-                  <div
-                    key={date}
-                    className="rounded-xl bg-white/8 px-2.5 py-2.5 text-center border border-white/10"
-                  >
-                    <p className="text-[11px] font-medium text-[#b7d1c1]">
-                      {index === 0
-                        ? t.dashboard.today
-                        : new Date(`${date}T12:00:00`).toLocaleDateString(
-                            lang === 'my' ? 'my-MM' : 'en',
-                            { weekday: 'short' },
-                          )}
-                    </p>
-                    <p className="mt-1 text-sm font-bold tabular-nums">
-                      {Math.round(weather.daily.temperature_2m_max[index])}°{' '}
-                      <span className="font-normal text-white/65">
-                        {Math.round(weather.daily.temperature_2m_min[index])}°
-                      </span>
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-[#cde0d4] tabular-nums">
-                      {weather.daily.precipitation_probability_max[index]}%
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </>
-        ) : (
-          <div className="rounded-xl border border-white/12 bg-white/6 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-start gap-3">
-              {status === 'error' ? (
-                <AlertCircle className="mt-0.5 shrink-0 text-[#f3c15b]" size={20} aria-hidden="true" />
+      {status === 'loaded' && current ? (
+        <>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-3.5">
+              {current.is_day ? (
+                <Sun size={40} className="text-[#f3c15b] shrink-0" aria-hidden="true" />
               ) : (
-                <CloudSun className="mt-0.5 shrink-0 text-[#f3c15b]" size={20} aria-hidden="true" />
+                <CloudSun size={40} className="text-[#f3c15b] shrink-0" aria-hidden="true" />
               )}
               <div>
-                <p className="font-semibold text-sm sm:text-base text-white">
-                  {status === 'loading'
-                    ? t.dashboard.checkingWeather
-                    : status === 'error'
-                      ? t.dashboard.weatherErrorTitle
-                      : t.dashboard.weatherPromptTitle}
+                <p className="text-4xl font-bold tracking-tight tabular-nums leading-none">
+                  {Math.round(current.temperature_2m)}°C
                 </p>
-                <p className="mt-0.5 max-w-lg text-sm text-[#cde0d4]">
-                  {message || t.dashboard.weatherPromptBody}
+                <p className="mt-1 text-sm text-[#d6e9dc]">
+                  {getWeatherDescription(current.weather_code, lang)}
                 </p>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={askForLocation}
-              disabled={status === 'loading'}
-              className="btn-gold shrink-0"
-            >
-              <LocateFixed size={17} aria-hidden="true" />
-              {status === 'loading' ? t.dashboard.checkingWeather : t.dashboard.useLocationBtn}
-            </button>
+
+            <dl className="grid grid-cols-3 gap-3 sm:gap-6 rounded-xl bg-white/8 px-3 py-3 border border-white/10">
+              <div>
+                <dt className="text-sm text-[#d6e9dc] flex items-center gap-1">
+                  <Droplets size={14} aria-hidden="true" />
+                  <span>{t.dashboard.humidity}</span>
+                </dt>
+                <dd className="text-sm font-bold tabular-nums mt-0.5">
+                  {current.relative_humidity_2m}%
+                </dd>
+              </div>
+              <div>
+                <dt className="text-sm text-[#d6e9dc] flex items-center gap-1">
+                  <CloudRain size={14} aria-hidden="true" />
+                  <span>{t.dashboard.rain}</span>
+                </dt>
+                <dd className="text-sm font-bold tabular-nums mt-0.5">
+                  {current.precipitation} mm
+                </dd>
+              </div>
+              <div>
+                <dt className="text-sm text-[#d6e9dc] flex items-center gap-1">
+                  <Wind size={14} aria-hidden="true" />
+                  <span>{t.dashboard.wind}</span>
+                </dt>
+                <dd className="text-sm font-bold tabular-nums mt-0.5">
+                  {Math.round(current.wind_speed_10m)} km/h
+                </dd>
+              </div>
+            </dl>
           </div>
+
+          <div className="grid grid-cols-3 gap-2.5 pt-4 border-t border-white/12">
+            {weather.daily.time.map((date, index) => (
+              <div
+                key={date}
+                className="rounded-xl bg-white/7 px-3 py-2 text-center border border-white/8"
+              >
+                <p className="text-xs font-medium text-[#b9d3c3]">
+                  {index === 0 ? t.dashboard.today : getShortWeekday(date, lang)}
+                </p>
+                <p className="mt-0.5 text-sm font-bold tabular-nums">
+                  {Math.round(weather.daily.temperature_2m_max[index])}°{' '}
+                  <span className="text-xs font-normal text-white/65">
+                    / {Math.round(weather.daily.temperature_2m_min[index])}°
+                  </span>
+                </p>
+                <p className="mt-0.5 text-xs text-[#cde0d4] tabular-nums leading-snug">
+                  {t.dashboard.rainChance} {weather.daily.precipitation_probability_max[index]}%
+                </p>
+              </div>
+            ))}
+          </div>
+        </>
+      ) : (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-1">
+          <div className="flex items-center gap-2.5">
+            {status === 'error' ? (
+              <AlertCircle className="shrink-0 text-[#f3c15b]" size={19} aria-hidden="true" />
+            ) : (
+              <CloudSun className="shrink-0 text-[#f3c15b]" size={19} aria-hidden="true" />
+            )}
+            <p className="text-sm font-medium text-[#d6e9dc]">
+              {status === 'loading'
+                ? t.dashboard.checkingWeather
+                : status === 'error'
+                  ? message || t.dashboard.weatherErrorTitle
+                  : t.dashboard.weatherPromptTitle}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={askForLocation}
+            disabled={status === 'loading'}
+            className="btn-gold shrink-0"
+          >
+            <LocateFixed size={17} aria-hidden="true" />
+            {status === 'loading' ? t.dashboard.checkingWeather : t.dashboard.useLocationBtn}
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function TodayTodosSection({ weather, user, onNavigate }) {
+  const { t } = useLanguage();
+  const storeKey = farmToolsKeyFor(user);
+  const [store, setStore] = useState(() => readFarmToolsStore(storeKey));
+
+  const weatherTodos = useMemo(() => getWeatherTodoItems(weather), [weather]);
+  const pendingTasks = useMemo(
+    () => (Array.isArray(store.tasks) ? store.tasks.filter((task) => !task.done).slice(0, 3) : []),
+    [store.tasks],
+  );
+
+  if (weatherTodos.length === 0 && pendingTasks.length === 0) {
+    return null;
+  }
+
+  const toggleTask = (id) => {
+    const next = {
+      ...store,
+      tasks: (store.tasks || []).map((task) =>
+        task.id === id ? { ...task, done: !task.done } : task,
+      ),
+    };
+    try {
+      writeFarmToolsStore(storeKey, next);
+      setStore(next);
+    } catch {
+      // Ignore storage write errors
+    }
+  };
+
+  const recBadge = (tone) => {
+    if (tone === 'good') {
+      return {
+        label: t.todayTodos.badgeGood,
+        cls: 'bg-[#eff7f1] text-[#184c32] border-[#cde2d2]',
+        Icon: CheckCircle2,
+      };
+    }
+    if (tone === 'avoid') {
+      return {
+        label: t.todayTodos.badgeAvoid,
+        cls: 'bg-[#fdf8eb] text-[#724b10] border-[#efe0b3]',
+        Icon: Clock,
+      };
+    }
+    return {
+      label: t.todayTodos.badgeDo,
+      cls: 'bg-[#f2f6fc] text-[#1e3a6e] border-[#d3e1f5]',
+      Icon: CheckCircle2,
+    };
+  };
+
+  const taskStatusBadge = (status) => {
+    if (status === 'delay') {
+      return {
+        label: t.todayTodos.taskDelay,
+        cls: 'bg-[#fef4f4] text-[#8d1c1c] border-[#f4c7c7]',
+      };
+    }
+    if (status === 'caution') {
+      return {
+        label: t.todayTodos.taskCaution,
+        cls: 'bg-[#fdf8eb] text-[#724b10] border-[#efe0b3]',
+      };
+    }
+    if (status === 'good') {
+      return {
+        label: t.todayTodos.taskGood,
+        cls: 'bg-[#eff7f1] text-[#184c32] border-[#cde2d2]',
+      };
+    }
+    return null;
+  };
+
+  return (
+    <section aria-labelledby="today-todo-title" className="space-y-3">
+      <div className="flex items-center justify-between gap-3">
+        <h2 id="today-todo-title" className="text-lg font-bold text-[#17231b]">
+          {t.todayTodos.title}
+        </h2>
+        <button
+          type="button"
+          onClick={() => onNavigate('farmTools')}
+          className="inline-flex min-h-9 items-center gap-1 rounded-xl px-2.5 text-xs font-semibold text-[#1b4d38] hover:bg-[#ece9df] transition-colors cursor-pointer"
+        >
+          <Plus size={14} aria-hidden="true" />
+          {t.todayTodos.addTask}
+        </button>
+      </div>
+
+      <div className="surface-card divide-y divide-[#ece9df]">
+        {pendingTasks.length > 0 && (
+          <ul className="divide-y divide-[#ece9df]" aria-label={t.todayTodos.yourTasks}>
+            {pendingTasks.map((task) => {
+              const status = weather ? getTaskWeatherStatus(task, weather) : null;
+              const badge = taskStatusBadge(status);
+              return (
+                <li
+                  key={task.id}
+                  className="flex items-center justify-between gap-3 px-4 py-3.5 sm:px-5"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => toggleTask(task.id)}
+                      aria-label={`Mark ${task.title} complete`}
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-[#b7bfb5] text-transparent hover:border-[#1b4d38] transition-colors cursor-pointer"
+                    >
+                      <Check size={15} aria-hidden="true" />
+                    </button>
+                    <div className="min-w-0">
+                      <p className="text-sm sm:text-base font-semibold text-[#17231b] truncate">
+                        {task.title}
+                      </p>
+                      <p className="text-xs text-[#515e54] truncate">
+                        {task.crop} · {task.date}
+                      </p>
+                    </div>
+                  </div>
+                  {badge && (
+                    <span
+                      className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${badge.cls}`}
+                    >
+                      {badge.label}
+                    </span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+
+        {weatherTodos.length > 0 && (
+          <ul className="divide-y divide-[#ece9df]" aria-label={t.todayTodos.weatherPicks}>
+            {weatherTodos.map((item) => {
+              const badge = recBadge(item.tone);
+              const StatusIcon = badge.Icon;
+              const text = t.todayTodos.items[item.id] || item.id;
+              return (
+                <li
+                  key={item.id}
+                  className="flex items-center justify-between gap-3 px-4 py-3.5 sm:px-5"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <StatusIcon
+                      size={18}
+                      className={`shrink-0 ${
+                        item.tone === 'avoid'
+                          ? 'text-[#9c5710]'
+                          : item.tone === 'good'
+                            ? 'text-[#1b4d38]'
+                            : 'text-[#1e3a6e]'
+                      }`}
+                      aria-hidden="true"
+                    />
+                    <span className="text-sm sm:text-base font-medium text-[#17231b]">
+                      {text}
+                    </span>
+                  </div>
+                  <span
+                    className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${badge.cls}`}
+                  >
+                    {badge.label}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
         )}
       </div>
     </section>
@@ -308,112 +484,135 @@ function WeatherCard({ token, user }) {
 export default function Dashboard({ onNavigate }) {
   const { token, user } = useAuth();
   const { t } = useLanguage();
+  const [weather, setWeather] = useState(null);
   const farmerName = user?.fullName || '';
+  const userKey = user?.id || user?.phone || user?.email || 'farmer';
 
   return (
     <div className="page-shell">
-      <header>
-        <p className="text-sm font-semibold text-[#1b4d38]">
-          {t.dashboard.greeting}
-          {farmerName ? ` · ${farmerName}` : ''}
-        </p>
-        <h1 className="mt-1 text-2xl sm:text-3xl font-bold text-[#17231b]">
-          {t.dashboard.headline}
-        </h1>
-        <p className="mt-1.5 max-w-2xl text-sm sm:text-base text-[#515e54]">
-          {t.dashboard.subheadline}
-        </p>
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="text-base font-semibold text-[#1b4d38]">
+            {t.dashboard.greeting}
+            {farmerName ? ` · ${farmerName}` : ''}
+          </p>
+          <h1 className="mt-0.5 text-2xl sm:text-3xl font-bold text-[#17231b]">
+            {t.dashboard.headline}
+          </h1>
+          <p className="mt-1.5 max-w-xl text-base leading-relaxed text-[#515e54]">
+            {t.dashboard.subheadline}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => onNavigate('myFarms')}
+          className="btn-secondary"
+        >
+          <MapPin size={15} className="text-[#1b4d38]" aria-hidden="true" />
+          {t.myFarms.manageFarmsLink}
+        </button>
       </header>
 
-      <WeatherCard token={token} user={user} />
+      <StartHereGuide />
 
-      <section aria-labelledby="farm-actions-title" className="space-y-4">
-        <h2 id="farm-actions-title" className="text-lg sm:text-xl font-bold text-[#17231b]">
-          {t.dashboard.actionsHeading}
-        </h2>
+      <WeatherCard token={token} weather={weather} onWeatherLoaded={setWeather} />
 
-        <div className="grid gap-4 md:grid-cols-2">
+      <TodayTodosSection
+        key={userKey}
+        weather={weather}
+        user={user}
+        onNavigate={onNavigate}
+      />
+
+      <section aria-label={t.dashboard.actionsHeading} className="space-y-3">
+        <div>
+          <h2 className="text-lg font-bold text-[#17231b]">{t.dashboard.actionsHeading}</h2>
+          <p className="mt-0.5 text-base text-[#515e54]">{t.dashboard.actionsSub}</p>
+        </div>
+        <div className="grid gap-3">
           <button
             type="button"
             onClick={() => onNavigate('cropType')}
-            className="surface-card group relative overflow-hidden p-6 text-left transition-all hover:border-[#9eb7a7] hover:-translate-y-0.5 cursor-pointer flex flex-col justify-between min-h-[164px]"
+            className="surface-card group p-5 text-left transition-colors hover:border-[#9eb7a7] cursor-pointer flex items-start gap-4 border-l-8 border-l-[#1b4d38]"
           >
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <h3 className="text-lg sm:text-xl font-bold text-[#17231b]">
-                  {t.dashboard.cropAdviceTitle}
-                </h3>
-                <p className="mt-1.5 text-sm text-[#515e54] leading-relaxed">
-                  {t.dashboard.cropAdviceDesc}
-                </p>
-              </div>
-              <Sprout size={24} className="shrink-0 text-[#1b4d38]" aria-hidden="true" />
-            </div>
-            <span className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-[#1b4d38]">
-              {t.dashboard.cropAdviceCta}
-              <ArrowRight size={16} className="transition-transform group-hover:translate-x-1" aria-hidden="true" />
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#e7f2eb] text-[#1b4d38]">
+              <Sprout size={26} aria-hidden="true" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-lg font-bold text-[#17231b]">
+                {t.dashboard.cropAdviceTitle}
+              </span>
+              <span className="mt-1 block text-base leading-relaxed text-[#515e54]">
+                {t.dashboard.cropAdviceDesc}
+              </span>
+              <span className="mt-3 inline-flex items-center gap-1.5 text-base font-bold text-[#1b4d38]">
+                {t.dashboard.cropAdviceCta}
+                <ArrowRight size={18} aria-hidden="true" />
+              </span>
             </span>
           </button>
 
           <button
             type="button"
             onClick={() => onNavigate('cropYield')}
-            className="surface-card group relative overflow-hidden p-6 text-left transition-all hover:border-[#d9ba85] hover:-translate-y-0.5 cursor-pointer flex flex-col justify-between min-h-[164px]"
+            className="surface-card group p-5 text-left transition-colors hover:border-[#d9ba85] cursor-pointer flex items-start gap-4 border-l-8 border-l-[#e5a03c]"
           >
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <h3 className="text-lg sm:text-xl font-bold text-[#17231b]">
-                  {t.dashboard.harvestTitle}
-                </h3>
-                <p className="mt-1.5 text-sm text-[#515e54] leading-relaxed">
-                  {t.dashboard.harvestDesc}
-                </p>
-              </div>
-              <Wheat size={24} className="shrink-0 text-[#b46914]" aria-hidden="true" />
-            </div>
-            <span className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-[#9c5710]">
-              {t.dashboard.harvestCta}
-              <ArrowRight size={16} className="transition-transform group-hover:translate-x-1" aria-hidden="true" />
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#fbf3df] text-[#9c5710]">
+              <Wheat size={26} aria-hidden="true" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-lg font-bold text-[#17231b]">
+                {t.dashboard.harvestTitle}
+              </span>
+              <span className="mt-1 block text-base leading-relaxed text-[#515e54]">
+                {t.dashboard.harvestDesc}
+              </span>
+              <span className="mt-3 inline-flex items-center gap-1.5 text-base font-bold text-[#9c5710]">
+                {t.dashboard.harvestCta}
+                <ArrowRight size={18} aria-hidden="true" />
+              </span>
             </span>
           </button>
         </div>
 
-        <div className="surface-card divide-y divide-[#ece9df] sm:divide-y-0 sm:divide-x sm:grid sm:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-2">
           <button
             type="button"
             onClick={() => onNavigate('farmTools')}
-            className="group flex items-center gap-4 p-4 sm:p-5 text-left hover:bg-[#faf9f6] transition-colors cursor-pointer rounded-t-2xl sm:rounded-tr-none sm:rounded-l-2xl"
+            className="surface-card group flex items-start gap-3 p-4 text-left hover:bg-[#faf9f6] transition-colors cursor-pointer"
           >
-            <CalendarDays size={20} className="shrink-0 text-[#1b4d38]" aria-hidden="true" />
-            <div className="min-w-0 flex-1">
-              <p className="text-sm sm:text-base font-semibold text-[#17231b]">
+            <CalendarDays size={22} className="mt-0.5 shrink-0 text-[#1b4d38]" aria-hidden="true" />
+            <span className="min-w-0">
+              <span className="block text-base font-bold text-[#17231b]">
                 {t.dashboard.plannerCardTitle}
-              </p>
-              <p className="text-xs sm:text-sm text-[#515e54] mt-0.5 truncate">
+              </span>
+              <span className="mt-0.5 block text-sm leading-relaxed text-[#515e54]">
                 {t.dashboard.plannerCardDesc}
-              </p>
-            </div>
-            <ArrowRight size={16} className="shrink-0 text-[#657268] group-hover:text-[#17231b] transition-colors" aria-hidden="true" />
+              </span>
+            </span>
           </button>
 
           <button
             type="button"
             onClick={() => onNavigate('predictionHistory')}
-            className="group flex items-center gap-4 p-4 sm:p-5 text-left hover:bg-[#faf9f6] transition-colors cursor-pointer rounded-b-2xl sm:rounded-bl-none sm:rounded-r-2xl"
+            className="surface-card group flex items-start gap-3 p-4 text-left hover:bg-[#faf9f6] transition-colors cursor-pointer"
           >
-            <History size={20} className="shrink-0 text-[#87553f]" aria-hidden="true" />
-            <div className="min-w-0 flex-1">
-              <p className="text-sm sm:text-base font-semibold text-[#17231b]">
+            <History size={22} className="mt-0.5 shrink-0 text-[#87553f]" aria-hidden="true" />
+            <span className="min-w-0">
+              <span className="block text-base font-bold text-[#17231b]">
                 {t.dashboard.historyCardTitle}
-              </p>
-              <p className="text-xs sm:text-sm text-[#515e54] mt-0.5 truncate">
+              </span>
+              <span className="mt-0.5 block text-sm leading-relaxed text-[#515e54]">
                 {t.dashboard.historyCardDesc}
-              </p>
-            </div>
-            <ArrowRight size={16} className="shrink-0 text-[#657268] group-hover:text-[#17231b] transition-colors" aria-hidden="true" />
+              </span>
+            </span>
           </button>
         </div>
       </section>
+
+      <InfoBanner title={t.dashboard.helperBannerTitle}>
+        {t.dashboard.helperBannerBody}
+      </InfoBanner>
     </div>
   );
 }

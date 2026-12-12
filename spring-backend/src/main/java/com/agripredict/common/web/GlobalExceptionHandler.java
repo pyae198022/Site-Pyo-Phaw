@@ -1,6 +1,8 @@
 package com.agripredict.common.web;
 
 import com.agripredict.auth.exception.EmailAlreadyExistsException;
+import com.agripredict.auth.exception.PhoneAlreadyExistsException;
+import com.agripredict.auth.exception.PhoneNumberInvalidException;
 import com.agripredict.farmer.exception.CropNotActiveException;
 import com.agripredict.farmer.exception.CropNotFoundException;
 import com.agripredict.farmer.exception.CropVarietyMismatchException;
@@ -48,10 +50,24 @@ public class GlobalExceptionHandler {
         return problem;
     }
 
+    @ExceptionHandler(PhoneAlreadyExistsException.class)
+    public ProblemDetail handlePhoneAlreadyExists(PhoneAlreadyExistsException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+        problem.setTitle("Phone number already registered");
+        return problem;
+    }
+
+    @ExceptionHandler(PhoneNumberInvalidException.class)
+    public ProblemDetail handleInvalidPhone(PhoneNumberInvalidException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
+        problem.setTitle("Invalid phone number");
+        return problem;
+    }
+
     @ExceptionHandler(AuthenticationException.class)
     public ProblemDetail handleAuthenticationException(AuthenticationException ex) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(
-                HttpStatus.UNAUTHORIZED, "Invalid email or password");
+                HttpStatus.UNAUTHORIZED, "Invalid phone number or password");
         problem.setTitle("Unauthorized");
         return problem;
     }

@@ -6,49 +6,38 @@ import {
   ChevronRight,
   Inbox,
   AlertCircle,
+  Sprout,
+  Wheat,
+  CheckCircle2,
+  Clock,
+  XCircle,
 } from 'lucide-react';
 import { fetchPredictionHistory, humanizeApiError } from '../services/apiService';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
+import { getCropLabel, getRegionLabel } from '../i18n/translations';
+import PageHeader from './PageHeader';
 
 const PAGE_SIZE = 10;
 
-const TYPE_LABELS = {
-  CROP_RECOMMENDATION: 'Crop Recommendation',
-  YIELD_PREDICTION: 'Yield Prediction',
-};
-
-const STATUS_STYLES = {
-  SUCCESS: 'bg-emerald-100 text-emerald-700',
-  FAILED: 'bg-red-100 text-red-700',
-  PENDING: 'bg-amber-100 text-amber-700',
-};
-
-function resultSummary(item) {
-  const result = item.resultSnapshot;
-  if (!result) return '—';
-  if (result.predictedCrop) {
-    const confidence =
-      typeof result.confidence === 'number'
-        ? ` · ${Math.round(result.confidence * 100)}%`
-        : '';
-    return `${result.predictedCrop}${confidence}`;
-  }
-  if (result.predictedYield != null) return `${result.predictedYield}`;
-  if (result.predictedLevel) return `${result.predictedLevel}`;
-  return '—';
-}
-
-function formatDate(value) {
+function formatDate(value, lang) {
   if (!value) return '—';
   try {
-    return new Date(value).toLocaleString();
-  } catch (e) {
+    return new Date(value).toLocaleDateString(lang === 'my' ? 'my-MM' : 'en', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  } catch {
     return value;
   }
 }
 
 export default function PredictionHistory() {
   const { token } = useAuth();
+  const { t, lang } = useLanguage();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -84,129 +73,185 @@ export default function PredictionHistory() {
   const totalPages = (data && data.totalPages) || 0;
   const totalElements = (data && data.totalElements) || 0;
 
+  const getStatusMeta = (status) => {
+    if (status === 'SUCCESS') {
+      return {
+        label: t.history.statusSuccess,
+        cls: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+        Icon: CheckCircle2,
+      };
+    }
+    if (status === 'FAILED') {
+      return {
+        label: t.history.statusFailed,
+        cls: 'bg-red-50 text-red-800 border-red-200',
+        Icon: XCircle,
+      };
+    }
+    return {
+      label: t.history.statusPending,
+      cls: 'bg-amber-50 text-amber-800 border-amber-200',
+      Icon: Clock,
+    };
+  };
+
+  const renderResultSummary = (item) => {
+    const result = item.resultSnapshot;
+    if (!result) return '—';
+    if (result.predictedCrop) {
+      const confidence =
+        typeof result.confidence === 'number'
+          ? ` · ${Math.round(result.confidence > 1 ? result.confidence : result.confidence * 100)}%`
+          : '';
+      return `${getCropLabel(result.predictedCrop, lang)}${confidence}`;
+    }
+    if (result.predictedYield != null) {
+      return `${Number(result.predictedYield).toFixed(1)} ${t.results.tonsUnit}`;
+    }
+    if (result.predictedLevel) return result.predictedLevel;
+    return '—';
+  };
+
   return (
-    <div className="p-6 lg:p-8 space-y-6 max-w-6xl">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-forest-100 text-forest-700 flex items-center justify-center">
-            <History size={20} aria-hidden="true" />
-          </div>
-          <div>
-            <h1 className="text-xl font-bold text-forest-900">Prediction History</h1>
-            <p className="text-sm text-gray-500">
-              {totalElements > 0
-                ? `${totalElements} prediction${totalElements === 1 ? '' : 's'} recorded`
-                : 'Your past crop and yield predictions'}
-            </p>
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={() => load(page)}
-          disabled={loading}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium bg-forest-700 text-white hover:bg-forest-800 transition-colors disabled:opacity-50"
-        >
-          <RefreshCw size={16} className={loading ? 'animate-spin' : ''} aria-hidden="true" />
-          Refresh
-        </button>
-      </div>
+    <div className="page-shell">
+      <PageHeader
+        icon={History}
+        title={t.history.title}
+        subtitle={
+          totalElements > 0
+            ? `${totalElements} ${t.history.countSuffix}`
+            : t.history.subtitleEmpty
+        }
+        gradient="from-[#5b3b30] to-[#87553f]"
+        actions={
+          <button
+            type="button"
+            onClick={() => load(page)}
+            disabled={loading}
+            className="btn-secondary inline-flex items-center gap-2 text-sm py-2.5 px-4"
+          >
+            <RefreshCw size={16} className={loading ? 'animate-spin' : ''} aria-hidden="true" />
+            {t.history.refresh}
+          </button>
+        }
+      />
 
       {error && (
-        <div className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+        <div
+          role="alert"
+          className="flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+        >
           <AlertCircle size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
           <p>{error}</p>
         </div>
       )}
 
       {loading && !data && (
-        <div className="rounded-2xl bg-white border border-gray-200 p-10 text-center text-sm text-gray-500">
-          Loading predictions…
+        <div className="glass-card p-10 text-center text-base font-medium text-gray-700">
+          {t.history.loading}
         </div>
       )}
 
       {!loading && !error && items.length === 0 && (
-        <div className="rounded-2xl bg-white border border-gray-200 p-12 text-center">
-          <div className="w-12 h-12 mx-auto rounded-full bg-gray-100 text-gray-400 flex items-center justify-center">
-            <Inbox size={24} aria-hidden="true" />
+        <div className="glass-card p-10 sm:p-12 text-center">
+          <div className="w-14 h-14 mx-auto rounded-2xl bg-[#f4f6ef] text-gray-500 flex items-center justify-center">
+            <Inbox size={26} aria-hidden="true" />
           </div>
-          <h2 className="mt-4 text-base font-semibold text-gray-700">No predictions yet</h2>
-          <p className="mt-1 text-sm text-gray-500">
-            Run a crop or yield prediction and it will appear here with its inputs and result.
+          <h2 className="mt-4 text-lg font-bold text-gray-900">{t.history.emptyTitle}</h2>
+          <p className="mt-1.5 text-sm text-gray-600 max-w-md mx-auto leading-relaxed">
+            {t.history.emptyBody}
           </p>
         </div>
       )}
 
       {items.length > 0 && (
-        <div className="rounded-2xl bg-white border border-gray-200 overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm text-left">
-              <thead className="bg-gray-50 text-[11px] uppercase tracking-wider text-gray-500">
-                <tr>
-                  <th className="px-4 py-3 font-semibold">Type</th>
-                  <th className="px-4 py-3 font-semibold">Status</th>
-                  <th className="px-4 py-3 font-semibold">Model</th>
-                  <th className="px-4 py-3 font-semibold">Result</th>
-                  <th className="px-4 py-3 font-semibold">Created</th>
-                  <th className="px-4 py-3 font-semibold text-right">Retries</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100">
-                {items.map((item) => (
-                  <tr key={item.id} className="hover:bg-gray-50/70">
-                    <td className="px-4 py-3 font-medium text-forest-800 whitespace-nowrap">
-                      {TYPE_LABELS[item.predictionType] || item.predictionType}
-                    </td>
-                    <td className="px-4 py-3">
-                      <span
-                        className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${
-                          STATUS_STYLES[item.status] || 'bg-gray-100 text-gray-600'
-                        }`}
-                      >
-                        {item.status}
-                      </span>
-                      {item.status === 'FAILED' && item.errorMessage && (
-                        <p className="mt-1 max-w-[16rem] truncate text-xs text-red-600" title={item.errorMessage}>
-                          {item.errorMessage}
+        <div className="space-y-4">
+          <ul className="space-y-3">
+            {items.map((item) => {
+              const isCrop = item.predictionType === 'CROP_RECOMMENDATION';
+              const TypeIcon = isCrop ? Sprout : Wheat;
+              const statusMeta = getStatusMeta(item.status);
+              const StatusIcon = statusMeta.Icon;
+              const input = item.inputSnapshot || {};
+              const contextParts = [
+                input.region ? getRegionLabel(input.region, lang) : null,
+                input.cropType && !isCrop ? getCropLabel(input.cropType, lang) : null,
+                input.sownAcre != null ? `${input.sownAcre} ${t.history.acres}` : null,
+              ].filter(Boolean);
+
+              return (
+                <li
+                  key={item.id}
+                  className="glass-card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                >
+                  <div className="flex items-start gap-3.5 min-w-0">
+                    <span
+                      className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${
+                        isCrop ? 'bg-[#e7f3eb] text-[#164b36]' : 'bg-[#fdf1d6] text-[#8c4f0d]'
+                      }`}
+                      aria-hidden="true"
+                    >
+                      <TypeIcon size={22} />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs font-bold text-gray-600">
+                          {isCrop ? t.history.cropRec : t.history.yieldPred}
+                        </span>
+                        <span
+                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${statusMeta.cls}`}
+                        >
+                          <StatusIcon size={12} aria-hidden="true" />
+                          {statusMeta.label}
+                        </span>
+                      </div>
+
+                      <p className="mt-1 text-lg font-bold text-gray-900">
+                        {renderResultSummary(item)}
+                      </p>
+
+                      {contextParts.length > 0 && (
+                        <p className="mt-1 text-xs sm:text-sm text-gray-600">
+                          {contextParts.join(' · ')}
                         </p>
                       )}
-                    </td>
-                    <td className="px-4 py-3 text-gray-600 whitespace-nowrap">
-                      {item.modelVariant || '—'}
-                    </td>
-                    <td className="px-4 py-3 text-gray-800 font-medium whitespace-nowrap">
-                      {resultSummary(item)}
-                    </td>
-                    <td className="px-4 py-3 text-gray-500 whitespace-nowrap">
-                      {formatDate(item.createdAt)}
-                    </td>
-                    <td className="px-4 py-3 text-gray-500 text-right">{item.retryCount}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
 
-          <div className="flex items-center justify-between border-t border-gray-100 px-4 py-3">
-            <p className="text-xs text-gray-500">
-              Page {(data && data.page) + 1 || 1} of {Math.max(totalPages, 1)}
+                      {item.status === 'FAILED' && item.errorMessage && (
+                        <p className="mt-1 text-xs text-red-700">{item.errorMessage}</p>
+                      )}
+                    </div>
+                  </div>
+
+                  <p className="text-xs font-medium text-gray-600 sm:text-right shrink-0">
+                    {formatDate(item.createdAt, lang)}
+                  </p>
+                </li>
+              );
+            })}
+          </ul>
+
+          <div className="glass-card flex items-center justify-between px-4 sm:px-5 py-3.5">
+            <p className="text-sm font-medium text-gray-700">
+              {t.history.page} {((data && data.page) ?? 0) + 1} {t.history.of}{' '}
+              {Math.max(totalPages, 1)}
             </p>
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => setPage((p) => Math.max(p - 1, 0))}
                 disabled={loading || page === 0}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-gray-200 text-sm font-medium text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
+                className="inline-flex min-h-11 items-center gap-1 px-3.5 rounded-xl border border-[#cfd5c7] bg-white text-sm font-semibold text-gray-800 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
               >
                 <ChevronLeft size={16} aria-hidden="true" />
-                Previous
+                {t.history.prev}
               </button>
               <button
                 type="button"
                 onClick={() => setPage((p) => Math.min(p + 1, totalPages - 1))}
                 disabled={loading || page >= totalPages - 1}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-gray-200 text-sm font-medium text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
+                className="inline-flex min-h-11 items-center gap-1 px-3.5 rounded-xl border border-[#cfd5c7] bg-white text-sm font-semibold text-gray-800 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
               >
-                Next
+                {t.history.next}
                 <ChevronRight size={16} aria-hidden="true" />
               </button>
             </div>

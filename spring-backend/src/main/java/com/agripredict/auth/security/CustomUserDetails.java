@@ -14,7 +14,7 @@ public class CustomUserDetails implements UserDetails {
 
     private final UUID id;
     private final UUID farmerProfileId;
-    private final String email;
+    private final String loginId;
     private final String passwordHash;
     private final String role;
     private final boolean enabled;
@@ -26,7 +26,7 @@ public class CustomUserDetails implements UserDetails {
     public CustomUserDetails(User user, UUID farmerProfileId) {
         this.id = user.getId();
         this.farmerProfileId = farmerProfileId;
-        this.email = user.getEmail();
+        this.loginId = user.getPhoneNumber() == null ? user.getEmail() : user.getPhoneNumber();
         this.passwordHash = user.getPasswordHash();
         this.role = user.getRole().name();
         this.enabled = user.getStatus() == UserStatus.ACTIVE
@@ -53,7 +53,7 @@ public class CustomUserDetails implements UserDetails {
 
     @Override
     public String getUsername() {
-        return email;
+        return loginId;
     }
 
     @Override

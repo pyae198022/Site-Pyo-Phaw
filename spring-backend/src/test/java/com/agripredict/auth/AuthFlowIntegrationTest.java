@@ -20,6 +20,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -34,8 +35,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("test")
 class AuthFlowIntegrationTest {
 
+    private static final String PHONE = "+959123456789";
     private static final String EMAIL = "farmer@example.com";
     private static final String PASSWORD = "secret123";
+    private static final String INVALID_CREDENTIALS = "Invalid phone number or password";
 
     @Autowired
     private MockMvc mockMvc;
@@ -66,9 +69,10 @@ class AuthFlowIntegrationTest {
     void registrationCreatesActiveFarmerWithHashedPassword() throws Exception {
         mockMvc.perform(post("/api/v1/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(credentials("FARMER@EXAMPLE.COM", PASSWORD)))
+                        .content(register(PHONE, EMAIL, PASSWORD)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").exists())
+                .andExpect(jsonPath("$.phone").value(PHONE))
                 .andExpect(jsonPath("$.email").value(EMAIL))
                 .andExpect(jsonPath("$.role").value("FARMER"))
                 .andExpect(jsonPath("$.status").value("ACTIVE"))
@@ -76,7 +80,8 @@ class AuthFlowIntegrationTest {
                 .andExpect(jsonPath("$.passwordHash").doesNotExist())
                 .andExpect(jsonPath("$.accessToken").doesNotExist());
 
-        User user = userRepository.findByEmailIgnoreCase(EMAIL).orElseThrow();
+        User user = userRepository.findByPhoneNumber(PHONE).orElseThrow();
+        assertThat(user.getEmail()).isEqualTo(EMAIL);
         assertThat(user.getRole()).isEqualTo(UserRole.FARMER);
         assertThat(user.getStatus()).isEqualTo(UserStatus.ACTIVE);
         assertThat(user.getPasswordHash()).isNotEqualTo(PASSWORD);
@@ -84,28 +89,78 @@ class AuthFlowIntegrationTest {
     }
 
     @Test
-    void duplicateEmailIsRejectedCaseInsensitively() throws Exception {
+    void registrationNormalizesLocalMyanmarPhoneNumber() throws Exception {
         mockMvc.perform(post("/api/v1/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(credentials(EMAIL, PASSWORD)))
+                        .content(register("09 123 456 789", null, PASSWORD)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.phone").value(PHONE))
+                .andExpect(jsonPath("$.email").doesNotExist());
+
+        assertThat(userRepository.findByPhoneNumber(PHONE)).isPresent();
+    }
+
+    @Test
+    void registrationWithoutEmailSucceeds() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(register(PHONE, null, PASSWORD)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.phone").value(PHONE))
+                .andExpect(jsonPath("$.email").doesNotExist());
+
+        User user = userRepository.findByPhoneNumber(PHONE).orElseThrow();
+        assertThat(user.getEmail()).isNull();
+    }
+
+    @Test
+    void duplicatePhoneIsRejected() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(register(PHONE, null, PASSWORD)))
                 .andExpect(status().isCreated());
 
         mockMvc.perform(post("/api/v1/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(credentials("FARMER@EXAMPLE.COM", "another123")))
+                        .content(register("09123456789", "other@example.com", "another123")))
                 .andExpect(status().isConflict())
                 .andExpect(content().contentTypeCompatibleWith(
                         MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.title").value("Phone number already registered"))
+                .andExpect(jsonPath("$.detail").value("Phone number is already registered"));
+    }
+
+    @Test
+    void duplicateEmailIsRejectedCaseInsensitively() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(register(PHONE, EMAIL, PASSWORD)))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(post("/api/v1/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(register("+959987654321", "FARMER@EXAMPLE.COM", "another123")))
+                .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.title").value("Email already registered"))
                 .andExpect(jsonPath("$.detail").value("Email is already registered"));
+    }
+
+    @Test
+    void malformedPhoneIsRejected() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(register("not-a-phone", null, PASSWORD)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.title").value("Invalid phone number"));
     }
 
     @Test
     void registrationValidationReturnsProblemDetail() throws Exception {
         mockMvc.perform(post("/api/v1/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(credentials(EMAIL, "short")))
+                        .content(register(PHONE, EMAIL, "short")))
                 .andExpect(status().isBadRequest())
                 .andExpect(content().contentTypeCompatibleWith(
                         MediaType.APPLICATION_PROBLEM_JSON))
@@ -114,17 +169,27 @@ class AuthFlowIntegrationTest {
     }
 
     @Test
+    void missingPhoneOnRegistrationReturnsProblemDetail() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(register(null, EMAIL, PASSWORD)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.phone").exists());
+    }
+
+    @Test
     void loginReturnsBearerTokenAndSafeUser() throws Exception {
-        User user = save(EMAIL, PASSWORD, UserStatus.ACTIVE, null);
+        User user = savePhoneUser(PASSWORD, UserStatus.ACTIVE, null);
 
         MvcResult result = mockMvc.perform(post("/api/v1/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(credentials("FARMER@EXAMPLE.COM", PASSWORD)))
+                        .content(login(PHONE, PASSWORD)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.accessToken").isNotEmpty())
                 .andExpect(jsonPath("$.tokenType").value("Bearer"))
                 .andExpect(jsonPath("$.expiresIn").value(1800))
                 .andExpect(jsonPath("$.user.id").value(user.getId().toString()))
+                .andExpect(jsonPath("$.user.phone").value(PHONE))
                 .andExpect(jsonPath("$.user.email").value(EMAIL))
                 .andExpect(jsonPath("$.user.role").value("FARMER"))
                 .andExpect(jsonPath("$.user.passwordHash").doesNotExist())
@@ -139,12 +204,35 @@ class AuthFlowIntegrationTest {
     }
 
     @Test
+    void loginAcceptsLocalMyanmarFormat() throws Exception {
+        savePhoneUser(PASSWORD, UserStatus.ACTIVE, null);
+
+        mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(login("09 123 456 789", PASSWORD)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.user.phone").value(PHONE));
+    }
+
+    @Test
+    void legacyEmailAccountCanStillLogin() throws Exception {
+        saveEmailUser(PASSWORD, UserStatus.ACTIVE, null);
+
+        mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(login("FARMER@EXAMPLE.COM", PASSWORD)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.user.phone").doesNotExist())
+                .andExpect(jsonPath("$.user.email").value(EMAIL));
+    }
+
+    @Test
     void loginTokenAuthenticatesProtectedRequest() throws Exception {
-        save(EMAIL, PASSWORD, UserStatus.ACTIVE, null);
+        savePhoneUser(PASSWORD, UserStatus.ACTIVE, null);
 
         MvcResult result = mockMvc.perform(post("/api/v1/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(credentials(EMAIL, PASSWORD)))
+                        .content(login(PHONE, PASSWORD)))
                 .andExpect(status().isOk())
                 .andReturn();
 
@@ -160,47 +248,47 @@ class AuthFlowIntegrationTest {
 
     @Test
     void wrongPasswordReturnsGenericUnauthorized() throws Exception {
-        save(EMAIL, PASSWORD, UserStatus.ACTIVE, null);
+        savePhoneUser(PASSWORD, UserStatus.ACTIVE, null);
 
         mockMvc.perform(post("/api/v1/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(credentials(EMAIL, "wrong-password")))
+                        .content(login(PHONE, "wrong-password")))
                 .andExpect(status().isUnauthorized())
                 .andExpect(content().contentTypeCompatibleWith(
                         MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.status").value(401))
-                .andExpect(jsonPath("$.detail").value("Invalid email or password"));
+                .andExpect(jsonPath("$.detail").value(INVALID_CREDENTIALS));
     }
 
     @Test
-    void unknownEmailReturnsGenericUnauthorized() throws Exception {
+    void unknownPhoneReturnsGenericUnauthorized() throws Exception {
         mockMvc.perform(post("/api/v1/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(credentials("missing@example.com", PASSWORD)))
+                        .content(login("+959000000000", PASSWORD)))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.detail").value("Invalid email or password"));
+                .andExpect(jsonPath("$.detail").value(INVALID_CREDENTIALS));
     }
 
     @Test
     void inactiveUserCannotLogin() throws Exception {
-        save(EMAIL, PASSWORD, UserStatus.INACTIVE, null);
+        savePhoneUser(PASSWORD, UserStatus.INACTIVE, null);
 
         mockMvc.perform(post("/api/v1/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(credentials(EMAIL, PASSWORD)))
+                        .content(login(PHONE, PASSWORD)))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.detail").value("Invalid email or password"));
+                .andExpect(jsonPath("$.detail").value(INVALID_CREDENTIALS));
     }
 
     @Test
     void softDeletedUserCannotLogin() throws Exception {
-        save(EMAIL, PASSWORD, UserStatus.ACTIVE, Instant.now());
+        savePhoneUser(PASSWORD, UserStatus.ACTIVE, Instant.now());
 
         mockMvc.perform(post("/api/v1/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(credentials(EMAIL, PASSWORD)))
+                        .content(login(PHONE, PASSWORD)))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.detail").value("Invalid email or password"));
+                .andExpect(jsonPath("$.detail").value(INVALID_CREDENTIALS));
     }
 
     @Test
@@ -214,15 +302,35 @@ class AuthFlowIntegrationTest {
                 .andExpect(jsonPath("$.detail").value("Malformed request body"));
     }
 
-    private String credentials(String email, String password) throws Exception {
-        return objectMapper.writeValueAsString(
-                Map.of("email", email, "password", password));
+    private String register(String phone, String email, String password) throws Exception {
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("phone", phone);
+        if (email != null) {
+            payload.put("email", email);
+        }
+        payload.put("password", password);
+        return objectMapper.writeValueAsString(payload);
     }
 
-    private User save(
-            String email, String rawPassword, UserStatus status, Instant deletedAt) {
+    private String login(String phone, String password) throws Exception {
+        return objectMapper.writeValueAsString(
+                Map.of("phone", phone, "password", password));
+    }
+
+    private User savePhoneUser(String rawPassword, UserStatus status, Instant deletedAt) {
         User user = new User(
-                email,
+                PHONE,
+                EMAIL,
+                passwordEncoder.encode(rawPassword),
+                UserRole.FARMER);
+        user.setStatus(status);
+        user.setDeletedAt(deletedAt);
+        return userRepository.saveAndFlush(user);
+    }
+
+    private User saveEmailUser(String rawPassword, UserStatus status, Instant deletedAt) {
+        User user = new User(
+                EMAIL,
                 passwordEncoder.encode(rawPassword),
                 UserRole.FARMER);
         user.setStatus(status);

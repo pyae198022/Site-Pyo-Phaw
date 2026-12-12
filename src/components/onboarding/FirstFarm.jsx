@@ -1,31 +1,34 @@
 import React, { useEffect, useState } from 'react';
-import { MapPin, Layers, Droplets, Calendar, ChevronDown } from 'lucide-react';
+import { ChevronDown, LocateFixed, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { fetchRegions, fetchTownships, humanizeApiError } from '../../services/apiService';
 import { useAuth } from '../../context/AuthContext';
-import { SOIL_TYPES, WATER_SOURCES, SEEDING_SEASONS } from '../../services/apiService';
+import { useLanguage } from '../../context/LanguageContext';
+import { getRegionLabel } from '../../i18n/translations';
 
-function SelectField({ id, label, icon: Icon, value, onChange, options, placeholder, disabled }) {
+function SelectField({ id, label, value, onChange, options, placeholder, disabled }) {
   return (
     <div className="space-y-1.5 min-w-0">
-      <label htmlFor={id} className="flex items-center gap-1.5 text-xs font-semibold text-gray-500 uppercase tracking-wide">
-        <Icon size={13} className="text-forest-600" aria-hidden="true" />
+      <label htmlFor={id} className="block text-sm font-semibold text-[#17231b]">
         {label}
       </label>
       <div className="relative">
         <select
           id={id}
           value={value}
-          onChange={e => onChange(e.target.value)}
+          onChange={(e) => onChange(e.target.value)}
           className="select-field w-full"
-          title={value}
           disabled={disabled}
         >
-          <option value="">{placeholder || `Select ${label}`}</option>
-          {options.map(opt => (
+          <option value="">{placeholder}</option>
+          {options.map((opt) => (
             <option key={opt.value} value={opt.value}>{opt.label}</option>
           ))}
         </select>
-        <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden="true" />
+        <ChevronDown
+          size={17}
+          className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-[#657268]"
+          aria-hidden="true"
+        />
       </div>
     </div>
   );
@@ -44,9 +47,13 @@ export default function FirstFarm({ onComplete }) {
   const [townships, setTownships] = useState([]);
   const [loadingRegions, setLoadingRegions] = useState(true);
   const [loadingTownships, setLoadingTownships] = useState(false);
+  const [locating, setLocating] = useState(false);
+  const [gpsMessage, setGpsMessage] = useState('');
+  const [showManualGps, setShowManualGps] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const { token } = useAuth();
+  const { t, lang } = useLanguage();
 
   useEffect(() => {
     let active = true;
@@ -68,7 +75,6 @@ export default function FirstFarm({ onComplete }) {
   useEffect(() => {
     let active = true;
     if (!inputs.regionId) {
-      setTownships([]);
       return undefined;
     }
     const load = async () => {
@@ -91,12 +97,38 @@ export default function FirstFarm({ onComplete }) {
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
-    setInputs(prev => ({ ...prev, [name]: value }));
+    setInputs((prev) => ({ ...prev, [name]: value }));
   };
 
   const handleRegionChange = (value) => {
     setError('');
-    setInputs(prev => ({ ...prev, regionId: value, townshipId: '' }));
+    if (!value) setTownships([]);
+    setInputs((prev) => ({ ...prev, regionId: value, townshipId: '' }));
+  };
+
+  const handleDetectLocation = () => {
+    if (!navigator.geolocation) {
+      setGpsMessage(t.onboarding.locationDenied);
+      return;
+    }
+    setLocating(true);
+    setGpsMessage('');
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        setInputs((prev) => ({
+          ...prev,
+          latitude: coords.latitude.toFixed(5),
+          longitude: coords.longitude.toFixed(5),
+        }));
+        setGpsMessage(t.onboarding.locationFound);
+        setLocating(false);
+      },
+      () => {
+        setGpsMessage(t.onboarding.locationDenied);
+        setLocating(false);
+      },
+      { enableHighAccuracy: false, timeout: 12000, maximumAge: 300000 },
+    );
   };
 
   const handleSubmit = async (e) => {
@@ -105,11 +137,11 @@ export default function FirstFarm({ onComplete }) {
     const hasLat = inputs.latitude.trim() !== '';
     const hasLng = inputs.longitude.trim() !== '';
     if (hasLat !== hasLng) {
-      setError('Latitude and longitude must both be provided or both be omitted.');
+      setError(t.onboarding.gpsHint);
       return;
     }
     if (!inputs.townshipId) {
-      setError('Please select a township.');
+      setError(t.onboarding.selectTownship);
       return;
     }
     setSubmitting(true);
@@ -145,119 +177,177 @@ export default function FirstFarm({ onComplete }) {
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6 p-6 sm:p-8 rounded-2xl bg-white/90 backdrop-blur border border-white/20 max-w-md w-full mx-auto">
-      <h2 className="text-2xl font-bold text-gray-900">Register Your First Farm</h2>
+    <form
+      onSubmit={handleSubmit}
+      className="surface-card space-y-6 p-6 sm:p-8 w-full"
+      aria-labelledby="first-farm-heading"
+    >
+      <div className="flex items-center gap-3">
+        <span className="text-xs font-semibold text-[#1b4d38] shrink-0">
+          {t.onboarding.stepLabel} 2 {t.onboarding.of} 2
+        </span>
+        <div className="h-1 flex-1 rounded-full bg-[#1b4d38]" />
+      </div>
+
+      <div>
+        <h1 id="first-farm-heading" className="text-2xl font-bold text-[#17231b]">
+          {t.onboarding.farmTitle}
+        </h1>
+        <p className="mt-1.5 text-sm text-[#515e54] leading-relaxed">
+          {t.onboarding.farmSubtitle}
+        </p>
+      </div>
 
       {error && (
-        <div className="bg-red-100 border-red-400 text-red-700 px-4 py-3 rounded-md text-sm mb-4">
-          {error}
+        <div
+          role="alert"
+          className="flex items-start gap-2.5 rounded-xl border border-[#f4c7c7] bg-[#fef4f4] px-3.5 py-3 text-sm text-[#8d1c1c]"
+        >
+          <AlertCircle size={17} className="mt-0.5 shrink-0" aria-hidden="true" />
+          <span>{error}</span>
         </div>
       )}
 
-      <p className="text-sm text-gray-500 mb-6">
-        Provide your farm details. Region and township are loaded from the system location data.
-      </p>
-
-      <div className="grid sm:grid-cols-2 gap-4">
-        <div>
-          <label htmlFor="farmName" className="block text-sm font-medium text-gray-500 mb-1">
-            Farm name
-          </label>
-          <input
-            id="farmName"
-            type="text"
-            value={inputs.farmName}
-            onChange={handleInputChange}
-            name="farmName"
-            required
-            className="w-full px-4 py-3 rounded-xl border border-gray-300 focus:border-forest-500 focus:outline-none transition-colors"
-            placeholder="e.g. Mandalay Farm"
-          />
-        </div>
-
-        <div>
-          <label htmlFor="areaAcres" className="block text-sm font-medium text-gray-500 mb-1">
-            Area (Acres)
-          </label>
-          <input
-            id="areaAcres"
-            type="number"
-            step="0.001"
-            min="0.001"
-            value={inputs.areaAcres}
-            onChange={handleInputChange}
-            name="areaAcres"
-            required
-            className="w-full px-4 py-3 rounded-xl border border-gray-300 focus:border-forest-500 focus:outline-none transition-colors"
-            placeholder="e.g. 5.5"
-          />
-        </div>
-      </div>
-
-      <div className="space-y-1.5 min-w-0">
-        <p className="flex items-center gap-1.5 text-xs font-semibold text-gray-500 uppercase tracking-wide">
-          <MapPin size={13} className="text-forest-600" aria-hidden="true" />
-          GPS Coordinates (optional)
-        </p>
-        <div className="grid grid-cols-2 gap-4">
+      <div className="space-y-4">
+        <div className="grid sm:grid-cols-2 gap-4">
           <div>
-            <label htmlFor="latitude" className="block text-xs font-medium text-gray-500 mb-1">Latitude</label>
+            <label htmlFor="farmName" className="block text-sm font-semibold text-[#17231b] mb-1.5">
+              {t.onboarding.farmName}
+            </label>
             <input
-              id="latitude"
-              type="number"
-              step="any"
-              value={inputs.latitude}
+              id="farmName"
+              type="text"
+              value={inputs.farmName}
               onChange={handleInputChange}
-              name="latitude"
-              placeholder="-90 to 90"
-              className="w-full px-3 py-2 rounded-md border border-gray-300 focus:border-forest-500 focus:outline-none transition-colors"
+              name="farmName"
+              required
+              className="input-field"
+              placeholder={t.onboarding.farmNamePlaceholder}
             />
           </div>
+
           <div>
-            <label htmlFor="longitude" className="block text-xs font-medium text-gray-500 mb-1">Longitude</label>
+            <label htmlFor="areaAcres" className="block text-sm font-semibold text-[#17231b] mb-1.5">
+              {t.onboarding.areaAcres}
+            </label>
             <input
-              id="longitude"
+              id="areaAcres"
               type="number"
-              step="any"
-              value={inputs.longitude}
+              inputMode="decimal"
+              step="0.001"
+              min="0.001"
+              value={inputs.areaAcres}
               onChange={handleInputChange}
-              name="longitude"
-              placeholder="-180 to 180"
-              className="w-full px-3 py-2 rounded-md border border-gray-300 focus:border-forest-500 focus:outline-none transition-colors"
+              name="areaAcres"
+              required
+              className="input-field"
+              placeholder={t.onboarding.areaPlaceholder}
             />
           </div>
         </div>
-        <p className="text-xs text-gray-400 mt-1">Provide both or neither.</p>
+
+        <SelectField
+          id="regionId"
+          label={t.onboarding.region}
+          value={inputs.regionId}
+          onChange={handleRegionChange}
+          options={regions.map((r) => ({ value: r.id, label: getRegionLabel(r.name, lang) }))}
+          placeholder={loadingRegions ? t.onboarding.loadingRegions : t.onboarding.selectRegion}
+          disabled={loadingRegions}
+        />
+
+        <SelectField
+          id="townshipId"
+          label={t.onboarding.township}
+          value={inputs.townshipId}
+          onChange={(v) => setInputs((prev) => ({ ...prev, townshipId: v }))}
+          options={townships.map((town) => ({
+            value: town.id,
+            label: town.nameMm ? `${town.nameMm} (${town.name})` : town.name,
+          }))}
+          placeholder={
+            !inputs.regionId
+              ? t.onboarding.selectRegionFirst
+              : loadingTownships
+                ? t.onboarding.loadingTownships
+                : t.onboarding.selectTownship
+          }
+          disabled={!inputs.regionId || loadingTownships}
+        />
+
+        <div className="rounded-xl border border-[#e4e1d8] bg-[#f7f6f2] p-4 space-y-2.5">
+          <p className="text-sm font-semibold text-[#17231b]">{t.onboarding.gpsTitle}</p>
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={handleDetectLocation}
+              disabled={locating}
+              className="btn-secondary text-xs py-2 px-3.5"
+            >
+              <LocateFixed size={15} aria-hidden="true" />
+              {locating ? t.onboarding.locating : t.onboarding.useMyLocation}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowManualGps((prev) => !prev)}
+              aria-expanded={showManualGps}
+              className="text-xs font-semibold text-[#1b4d38] underline underline-offset-4 cursor-pointer py-1"
+            >
+              {t.onboarding.manualGpsToggle}
+            </button>
+          </div>
+
+          {gpsMessage && (
+            <p className="flex items-center gap-1.5 text-xs font-medium text-[#1b4d38]">
+              <CheckCircle2 size={14} className="shrink-0" aria-hidden="true" />
+              {gpsMessage}
+            </p>
+          )}
+
+          {showManualGps && (
+            <div className="grid grid-cols-2 gap-3 pt-1">
+              <div>
+                <label htmlFor="latitude" className="block text-xs font-semibold text-[#515e54] mb-1">
+                  {t.onboarding.latitude}
+                </label>
+                <input
+                  id="latitude"
+                  type="number"
+                  step="any"
+                  value={inputs.latitude}
+                  onChange={handleInputChange}
+                  name="latitude"
+                  placeholder="-90 to 90"
+                  className="input-field py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label htmlFor="longitude" className="block text-xs font-semibold text-[#515e54] mb-1">
+                  {t.onboarding.longitude}
+                </label>
+                <input
+                  id="longitude"
+                  type="number"
+                  step="any"
+                  value={inputs.longitude}
+                  onChange={handleInputChange}
+                  name="longitude"
+                  placeholder="-180 to 180"
+                  className="input-field py-2 text-sm"
+                />
+              </div>
+              <p className="col-span-2 text-xs text-[#657268]">{t.onboarding.gpsHint}</p>
+            </div>
+          )}
+        </div>
       </div>
-
-      <SelectField
-        id="regionId"
-        label="Region"
-        icon={MapPin}
-        value={inputs.regionId}
-        onChange={handleRegionChange}
-        options={regions.map(r => ({ value: r.id, label: r.name }))}
-        placeholder={loadingRegions ? 'Loading regions...' : 'Select region'}
-        disabled={loadingRegions}
-      />
-
-      <SelectField
-        id="townshipId"
-        label="Township"
-        icon={MapPin}
-        value={inputs.townshipId}
-        onChange={(v) => setInputs(prev => ({ ...prev, townshipId: v }))}
-        options={townships.map(t => ({ value: t.id, label: t.nameMm ? `${t.name} (${t.nameMm})` : t.name }))}
-        placeholder={!inputs.regionId ? 'Select a region first' : (loadingTownships ? 'Loading townships...' : 'Select township')}
-        disabled={!inputs.regionId || loadingTownships}
-      />
 
       <button
         type="submit"
         disabled={submitting || loadingRegions}
-        className="w-full py-3 rounded-xl font-medium transition-colors disabled:opacity-60 cursor-not-allowed bg-forest-600 text-white hover:bg-forest-700"
+        className="btn-primary w-full"
       >
-        {submitting ? 'Creating...' : 'Register Farm'}
+        {submitting ? t.onboarding.creatingFarm : t.onboarding.registerFarmBtn}
       </button>
     </form>
   );

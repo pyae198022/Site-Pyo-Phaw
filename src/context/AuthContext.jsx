@@ -18,8 +18,11 @@ async function readAuthResponse(response, action) {
   }
 
   if (!response.ok) {
+    const fieldErrors = data?.errors && typeof data.errors === 'object'
+      ? Object.entries(data.errors).map(([field, message]) => `${field}: ${message}`).join('; ')
+      : '';
     throw new Error(
-      data?.detail || data?.message || data?.title ||
+      [data?.detail || data?.message || data?.title, fieldErrors].filter(Boolean).join(' — ') ||
       `${action} failed (HTTP ${response.status}). Make sure the Spring Boot backend is running.`,
     );
   }
@@ -36,7 +39,11 @@ export const AuthProvider = ({ children }) => {
     }
     return null;
   });
-  const [user, setUser] = useState(null);
+  const [user, setUser] = useState(() => {
+    if (typeof window === 'undefined') return null;
+    try { return JSON.parse(localStorage.getItem('agri_user') || 'null'); }
+    catch { return null; }
+  });
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -83,6 +90,7 @@ export const AuthProvider = ({ children }) => {
     localStorage.setItem('agri_token', data.accessToken);
     setAuthToken(data.accessToken);
     setUser(data.user);
+    localStorage.setItem('agri_user', JSON.stringify(data.user));
   };
 
   const register = async (userData) => {
@@ -105,6 +113,7 @@ export const AuthProvider = ({ children }) => {
       localStorage.setItem('agri_token', data.accessToken);
       setAuthToken(data.accessToken);
       setUser(data.user);
+      localStorage.setItem('agri_user', JSON.stringify(data.user));
     }
   };
 
@@ -113,6 +122,7 @@ export const AuthProvider = ({ children }) => {
     setUser(null);
     setAuthToken(null);
     localStorage.removeItem('agri_token');
+    localStorage.removeItem('agri_user');
     sessionStorage.removeItem('agri_token');
   };
 

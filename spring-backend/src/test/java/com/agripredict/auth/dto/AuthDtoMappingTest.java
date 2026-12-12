@@ -28,7 +28,7 @@ class AuthDtoMappingTest {
                 .collect(Collectors.toSet());
 
         assertThat(components)
-                .containsExactlyInAnyOrder("id", "email", "role", "status", "createdAt")
+                .containsExactlyInAnyOrder("id", "phone", "email", "role", "status", "createdAt")
                 .doesNotContain("passwordHash");
         assertThat(response.toString()).doesNotContain("super-secret-hash");
     }
@@ -38,7 +38,7 @@ class AuthDtoMappingTest {
         UUID id = UUID.randomUUID();
         Instant createdAt = Instant.parse("2026-01-02T03:04:05Z");
 
-        User user = new User("farmer@example.com", "hash", UserRole.ADMIN);
+        User user = new User("+959123456789", "farmer@example.com", "hash", UserRole.ADMIN);
         ReflectionTestUtils.setField(user, "id", id);
         ReflectionTestUtils.setField(user, "createdAt", createdAt);
         user.setStatus(UserStatus.INACTIVE);
@@ -46,10 +46,21 @@ class AuthDtoMappingTest {
         UserResponse response = UserResponse.from(user);
 
         assertThat(response.id()).isEqualTo(id);
+        assertThat(response.phone()).isEqualTo("+959123456789");
         assertThat(response.email()).isEqualTo("farmer@example.com");
         assertThat(response.role()).isEqualTo(UserRole.ADMIN);
         assertThat(response.status()).isEqualTo(UserStatus.INACTIVE);
         assertThat(response.createdAt()).isEqualTo(createdAt);
+    }
+
+    @Test
+    void userResponseKeepsNullPhoneForLegacyEmailAccounts() {
+        User user = new User("farmer@example.com", "hash", UserRole.FARMER);
+
+        UserResponse response = UserResponse.from(user);
+
+        assertThat(response.phone()).isNull();
+        assertThat(response.email()).isEqualTo("farmer@example.com");
     }
 
     @Test

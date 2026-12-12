@@ -13,15 +13,21 @@ import java.util.UUID;
  */
 public record UserResponse(
         UUID id,
+        String phone,
         String email,
         UserRole role,
         UserStatus status,
         Instant createdAt
 ) {
 
+    public UserResponse(UUID id, String email, UserRole role, UserStatus status, Instant createdAt) {
+        this(id, null, email, role, status, createdAt);
+    }
+
     public static UserResponse from(User user) {
         return new UserResponse(
                 user.getId(),
+                user.getPhoneNumber(),
                 user.getEmail(),
                 user.getRole(),
                 user.getStatus(),

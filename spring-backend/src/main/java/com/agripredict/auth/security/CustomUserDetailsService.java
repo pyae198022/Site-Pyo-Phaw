@@ -23,12 +23,15 @@ public class CustomUserDetailsService implements UserDetailsService {
     }
 
     @Override
-    public UserDetails loadUserByUsername(String email) throws UsernameNotFoundException {
-        if (email == null || email.isBlank()) {
+    public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
+        if (username == null || username.isBlank()) {
             throw new UsernameNotFoundException("User not found");
         }
 
-        return userRepository.findByEmailIgnoreCase(email)
+        var account = username.indexOf('@') >= 0
+                ? userRepository.findByEmailIgnoreCase(username)
+                : userRepository.findByPhoneNumber(username);
+        return account
                 .map(user -> new CustomUserDetails(
                         user,
                         farmerProfileRepository.findByUserId(user.getId())

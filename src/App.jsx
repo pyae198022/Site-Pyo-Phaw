@@ -4,64 +4,54 @@ import Dashboard from './components/Dashboard';
 import CropTypePrediction from './components/CropTypePrediction';
 import CropYieldPrediction from './components/CropYieldPrediction';
 import PredictionHistory from './components/PredictionHistory';
-import { Menu, X } from 'lucide-react';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import { useAuth } from './context/AuthContext';
+import { useLanguage } from './context/LanguageContext';
+import LanguageToggle from './components/LanguageToggle';
+import { BrandMark } from './components/BrandArt';
 import ProfileCompletion from './components/onboarding/ProfileCompletion';
 import FirstFarm from './components/onboarding/FirstFarm';
+import FarmTools from './components/FarmTools';
+import {
+  LayoutDashboard,
+  Sprout,
+  Wheat,
+  CalendarDays,
+  History,
+  LogOut,
+} from 'lucide-react';
 
 const PAGES = {
   dashboard: 'dashboard',
   cropType: 'cropType',
   cropYield: 'cropYield',
   predictionHistory: 'predictionHistory',
-  cropCategories: 'cropCategories',
-  officialCrops: 'officialCrops',
-  cropVarieties: 'cropVarieties',
-  farmCropManagement: 'farmCropManagement',
+  farmTools: 'farmTools',
   profileCompletion: 'profileCompletion',
   firstFarm: 'firstFarm',
   login: 'login',
   register: 'register',
 };
 
-const PAGE_META = {
-  dashboard: { title: 'Home · ပင်မစာမျက်နှာ', crumb: 'Your farm' },
-  cropType: { title: 'Crop advice · သီးနှံအကြံပြုချက်', crumb: 'Get advice' },
-  cropYield: { title: 'Harvest estimate · အထွက်နှုန်း', crumb: 'Plan ahead' },
-  predictionHistory: { title: 'My estimates · ယခင်ခန့်မှန်းချက်များ', crumb: 'Your activity' },
-  cropCategories: { title: 'Crop Categories', crumb: 'Manage' },
-  officialCrops: { title: 'Official Crops', crumb: 'Manage' },
-  cropVarieties: { title: 'Crop Varieties', crumb: 'Manage' },
-  farmCropManagement: { title: 'Farm Crop Mgmt', crumb: 'Manage' },
-  profileCompletion: { title: 'Complete Profile', crumb: 'Onboarding' },
-  firstFarm: { title: 'Register First Farm', crumb: 'Onboarding' },
-};
-
 function App() {
   const [activePage, setActivePage] = useState(PAGES.dashboard);
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [preselectedCrop, setPreselectedCrop] = useState(null);
   const [onboardingChecked, setOnboardingChecked] = useState(false);
   const mainRef = useRef(null);
   const { user, token, isAuthenticated, logout } = useAuth();
+  const { t } = useLanguage();
 
-  const navigate = (page) => {
+  const navigate = (page, options = {}) => {
+    if (options.cropType) {
+      setPreselectedCrop(options.cropType);
+    }
     setActivePage(page);
-    setSidebarOpen(false);
   };
 
   useEffect(() => {
     mainRef.current?.scrollTo({ top: 0 });
   }, [activePage]);
-
-  useEffect(() => {
-    const onKey = (e) => {
-      if (e.key === 'Escape') setSidebarOpen(false);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
 
   const checkOnboardingState = async () => {
     if (!token) return;
@@ -100,7 +90,7 @@ function App() {
       } else {
         setActivePage(PAGES.dashboard);
       }
-    } catch (_err) {
+    } catch {
       // Keep current page on transient network errors.
     } finally {
       setOnboardingChecked(true);
@@ -117,16 +107,32 @@ function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAuthenticated, token]);
 
+  const pageMeta = {
+    dashboard: { title: t.navFull.dashboard },
+    cropType: { title: t.navFull.cropType },
+    cropYield: { title: t.navFull.cropYield },
+    predictionHistory: { title: t.navFull.predictionHistory },
+    farmTools: { title: t.navFull.farmTools },
+    profileCompletion: { title: t.navFull.profileCompletion },
+    firstFarm: { title: t.navFull.firstFarm },
+  };
+
   const renderPage = () => {
     switch (activePage) {
       case PAGES.dashboard:
         return <Dashboard onNavigate={navigate} />;
       case PAGES.cropType:
-        return <CropTypePrediction />;
+        return (
+          <CropTypePrediction
+            onEstimateYield={(crop) => navigate(PAGES.cropYield, { cropType: crop })}
+          />
+        );
       case PAGES.cropYield:
-        return <CropYieldPrediction />;
+        return <CropYieldPrediction key={preselectedCrop || 'default'} initialCrop={preselectedCrop} />;
       case PAGES.predictionHistory:
         return <PredictionHistory />;
+      case PAGES.farmTools:
+        return <FarmTools />;
       case PAGES.profileCompletion:
         return <ProfileCompletion onComplete={() => checkOnboardingState()} />;
       case PAGES.firstFarm:
@@ -136,8 +142,6 @@ function App() {
     }
   };
 
-  const meta = PAGE_META[activePage] || PAGE_META.dashboard;
-
   if (!isAuthenticated) {
     if (activePage === PAGES.register) {
       return <RegisterPage onNavigate={navigate} />;
@@ -146,83 +150,137 @@ function App() {
   }
 
   if (!onboardingChecked) {
-    return <div className="min-h-screen flex items-center justify-center">Loading...</div>;
+    return (
+      <div className="min-h-dvh flex flex-col items-center justify-center gap-4 bg-[#f7f6f2] px-6 text-center">
+        <BrandMark className="h-11 w-11" />
+        <p className="text-sm font-medium text-[#515e54]">{t.loading}</p>
+      </div>
+    );
   }
 
-  return (
-    <div className="flex h-screen overflow-hidden bg-[#f4f6f1]">
-      <a
-        href="#main-content"
-        className="skip-link"
-      >
-        Skip to content
-      </a>
+  const isOnboarding =
+    activePage === PAGES.profileCompletion || activePage === PAGES.firstFarm;
+  const meta = pageMeta[activePage] || pageMeta.dashboard;
 
-      {sidebarOpen && (
-        <div
-          className="fixed inset-0 z-40 bg-forest-950/40 backdrop-blur-sm lg:hidden"
-          onClick={() => setSidebarOpen(false)}
-          aria-hidden="true"
-        />
-      )}
-
-      <div
-        className={`fixed inset-y-0 left-0 z-50 w-72 transform transition-transform duration-300 ease-in-out lg:relative lg:translate-x-0 ${
-          sidebarOpen ? 'translate-x-0' : '-translate-x-full'
-        }`}
-      >
-        <Sidebar activePage={activePage} onNavigate={navigate} />
-      </div>
-
-      <div className="flex-1 flex flex-col overflow-hidden min-w-0">
-        <header className="lg:hidden flex items-center justify-between px-4 py-3 bg-white/90 backdrop-blur border-b border-gray-200/80">
-          <button
-            type="button"
-            onClick={() => setSidebarOpen(!sidebarOpen)}
-            className="p-2 rounded-lg hover:bg-gray-100 transition-colors"
-            aria-label={sidebarOpen ? 'Close menu' : 'Open menu'}
-            aria-expanded={sidebarOpen}
-          >
-            {sidebarOpen ? <X size={22} /> : <Menu size={22} />}
-          </button>
-          <div className="text-center min-w-0">
-            <p className="text-sm font-bold text-forest-800 truncate">{meta.title}</p>
-            <p className="text-[11px] text-gray-400">{meta.crumb}</p>
+  if (isOnboarding) {
+    return (
+      <div className="min-h-dvh bg-[#f7f6f2] flex flex-col">
+        <header className="flex items-center justify-between px-4 sm:px-8 py-4 border-b border-[#e4e1d8] bg-white">
+          <div className="flex items-center gap-2.5">
+            <BrandMark className="h-8 w-8" />
+            <span className="text-sm font-bold text-[#17231b]">{t.brandName}</span>
           </div>
-          <div className="w-10" />
-        </header>
-
-        <header className="hidden lg:flex items-center justify-between px-8 py-3.5 bg-white/75 backdrop-blur-md border-b border-gray-200/70">
-          <div>
-            <p className="text-[11px] font-medium text-gray-400 uppercase tracking-wider">
-              {meta.crumb}
-            </p>
-            <h2 className="text-sm font-semibold text-gray-800">{meta.title}</h2>
-          </div>
-          <div>
-              <p className="text-xs text-gray-400">Site Pyo Phaw · Farmer support</p>
+          <div className="flex items-center gap-2">
+            <LanguageToggle />
             <button
               type="button"
               onClick={() => logout()}
-              className="ml-4 px-3 py-1 rounded-xs text-xs font-medium text-forest-600 hover:text-forest-800 transition-colors"
-              aria-label="Sign out"
+              className="btn-secondary min-h-9 px-3 py-1.5 text-xs"
             >
-              Sign out
+              <LogOut size={14} aria-hidden="true" />
+              <span className="hidden sm:inline">{t.signOut}</span>
             </button>
           </div>
-          <div className="w-10" />
+        </header>
+        <main className="flex-1 flex items-start sm:items-center justify-center p-4 sm:p-8">
+          <div key={activePage} className="w-full max-w-lg animate-fade-in">
+            {renderPage()}
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  const mobileNavItems = [
+    { id: PAGES.dashboard, label: t.nav.dashboard, icon: LayoutDashboard },
+    { id: PAGES.cropType, label: t.nav.cropType, icon: Sprout },
+    { id: PAGES.cropYield, label: t.nav.cropYield, icon: Wheat },
+    { id: PAGES.farmTools, label: t.nav.farmTools, icon: CalendarDays },
+    { id: PAGES.predictionHistory, label: t.nav.predictionHistory, icon: History },
+  ];
+
+  return (
+    <div className="flex h-dvh overflow-hidden bg-[#f7f6f2]">
+      <a href="#main-content" className="skip-link">
+        {t.skipToContent}
+      </a>
+
+      {/* Desktop Left Rail */}
+      <div className="hidden lg:block w-64 shrink-0">
+        <Sidebar
+          activePage={activePage}
+          onNavigate={navigate}
+          onLogout={logout}
+          user={user}
+        />
+      </div>
+
+      <div className="flex-1 flex flex-col overflow-hidden min-w-0">
+        {/* Mobile Top Bar */}
+        <header className="lg:hidden flex items-center justify-between gap-2 px-4 py-2.5 bg-white/95 backdrop-blur-md border-b border-[#e4e1d8]">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <BrandMark className="h-8 w-8 shrink-0" />
+            <p className="text-sm font-bold text-[#17231b] truncate">{meta.title}</p>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <LanguageToggle />
+            <button
+              type="button"
+              onClick={() => logout()}
+              className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-[#515e54] hover:bg-[#f1efe8] hover:text-[#17231b] cursor-pointer"
+              aria-label={t.signOut}
+              title={t.signOut}
+            >
+              <LogOut size={17} aria-hidden="true" />
+            </button>
+          </div>
         </header>
 
         <main
           id="main-content"
           ref={mainRef}
-          className="flex-1 overflow-y-auto"
+          className="flex-1 overflow-y-auto pb-24 lg:pb-8"
           tabIndex={-1}
         >
           <div key={activePage} className="animate-fade-in">
             {renderPage()}
           </div>
         </main>
+
+        {/* Mobile Bottom Tab Bar */}
+        <nav
+          aria-label="Mobile navigation"
+          className="lg:hidden fixed inset-x-0 bottom-0 z-40 border-t border-[#e4e1d8] bg-white/95 backdrop-blur-md bottom-nav-safe pt-1"
+        >
+          <ul className="grid grid-cols-5 max-w-lg mx-auto">
+            {mobileNavItems.map(({ id, label, icon: Icon }) => {
+              const active = activePage === id;
+              return (
+                <li key={id}>
+                  <button
+                    type="button"
+                    onClick={() => navigate(id)}
+                    aria-current={active ? 'page' : undefined}
+                    className={`relative flex min-h-13 w-full flex-col items-center justify-center gap-1 px-1 py-1.5 text-center transition-colors cursor-pointer ${
+                      active ? 'text-[#1b4d38] font-bold' : 'text-[#657268] font-medium'
+                    }`}
+                  >
+                    {active && (
+                      <span
+                        className="absolute top-0 w-7 h-0.5 rounded-full bg-[#1b4d38]"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <Icon size={20} strokeWidth={active ? 2.3 : 1.75} aria-hidden="true" />
+                    <span className="text-[11px] leading-tight truncate max-w-full">
+                      {label}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
       </div>
     </div>
   );

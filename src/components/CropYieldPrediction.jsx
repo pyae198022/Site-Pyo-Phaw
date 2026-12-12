@@ -1,16 +1,25 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
-import { Wheat, Zap, AlertCircle } from 'lucide-react';
+import { AlertCircle } from 'lucide-react';
 import PredictionForm, { DEFAULT_INPUTS } from './PredictionForm';
 import CropYieldResults from './CropYieldResults';
 import PageHeader, { InfoBanner, ResultsPlaceholder } from './PageHeader';
 import {
-  predictCropYield, predictYieldLevel, fetchHealth, humanizeApiError,
+  predictCropYield,
+  predictYieldLevel,
+  fetchHealth,
+  humanizeApiError,
+  CROP_TYPES,
 } from '../services/apiService';
 import usePredictionDefaults from '../hooks/usePredictionDefaults';
 import { mergePredictionDefaults } from '../services/predictionDefaults';
+import { useLanguage } from '../context/LanguageContext';
 
-export default function CropYieldPrediction() {
-  const [inputs, setInputs] = useState({ ...DEFAULT_INPUTS });
+export default function CropYieldPrediction({ initialCrop = null }) {
+  const { t } = useLanguage();
+  const [inputs, setInputs] = useState(() => ({
+    ...DEFAULT_INPUTS,
+    ...(initialCrop && CROP_TYPES.includes(initialCrop) ? { cropType: initialCrop } : {}),
+  }));
   const [modelVariant, setModelVariant] = useState('feature_engineering');
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -20,12 +29,12 @@ export default function CropYieldPrediction() {
   const farmDefaults = usePredictionDefaults();
 
   useEffect(() => {
-    setInputs(prev => mergePredictionDefaults(prev, farmDefaults));
+    setInputs((prev) => mergePredictionDefaults(prev, farmDefaults));
   }, [farmDefaults]);
 
   useEffect(() => {
     fetchHealth()
-      .then(h => setAvailability(h.models_loaded?.crop_yield || null))
+      .then((h) => setAvailability(h.models_loaded?.crop_yield || null))
       .catch(() => setAvailability(null));
   }, []);
 
@@ -59,18 +68,12 @@ export default function CropYieldPrediction() {
   return (
     <div className="page-shell-wide">
       <PageHeader
-        icon={Wheat}
-        title="Harvest estimate · အထွက်နှုန်းခန့်မှန်းချက်"
-        subtitle="Estimate how much you might harvest from your planted area."
-        gradient="from-harvest-500 to-harvest-600"
+        title={t.form.yieldPageTitle}
+        subtitle={t.form.yieldPageSubtitle}
       />
 
-      <InfoBanner icon={Zap} title="A simple guide" tone="harvest">
-        Choose your crop and field conditions. The result is an estimate to help you plan, not a guaranteed harvest.
-      </InfoBanner>
-
       {error && (
-        <InfoBanner icon={AlertCircle} title="Prediction failed" tone="red">
+        <InfoBanner icon={AlertCircle} title={t.form.predictionFailed} tone="red" role="alert">
           {error}
         </InfoBanner>
       )}
@@ -83,7 +86,7 @@ export default function CropYieldPrediction() {
         onPredict={handlePredict}
         loading={loading}
         showCropType={true}
-        taskLabel="See my harvest estimate"
+        taskLabel={t.form.submitYield}
         task="crop_yield"
         availability={availability}
         hideVariants
@@ -92,17 +95,16 @@ export default function CropYieldPrediction() {
 
       <div ref={resultsRef} aria-live="polite">
         {loading && (
-          <div className="glass-card p-10 flex flex-col items-center justify-center min-h-[200px]">
-            <div className="w-12 h-12 border-4 border-harvest-200 border-t-harvest-600 rounded-full animate-spin mb-4" />
-            <p className="text-sm font-medium text-gray-600">Estimating yield...</p>
-            <p className="text-xs text-gray-400 mt-1">Running regression + classification</p>
+          <div className="surface-card p-10 flex flex-col items-center justify-center min-h-[180px]">
+            <div className="w-9 h-9 border-3 border-[#efe0b3] border-t-[#b46914] rounded-full animate-spin mb-3" />
+            <p className="text-sm font-semibold text-[#17231b]">{t.form.analyzingYield}</p>
           </div>
         )}
         {result && !loading && <CropYieldResults result={result} inputs={inputs} />}
         {!result && !loading && (
           <ResultsPlaceholder
-            title="No yield estimate yet"
-            hint="Enter your crop and field details above, then tap the button to see your estimate."
+            title={t.form.noYieldResultTitle}
+            hint={t.form.noYieldResultHint}
           />
         )}
       </div>

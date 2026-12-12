@@ -37,8 +37,11 @@ public class User {
     @Column(name = "id", nullable = false, updatable = false)
     private UUID id;
 
-    @Column(name = "email", nullable = false, length = 255)
+    @Column(name = "email", nullable = true, length = 255)
     private String email;
+
+    @Column(name = "phone_number", nullable = true, length = 30)
+    private String phoneNumber;
 
     @Column(name = "password_hash", nullable = false, length = 255)
     private String passwordHash;
@@ -63,6 +66,13 @@ public class User {
     private Instant deletedAt;
 
     public User(String email, String passwordHash, UserRole role) {
+        this.email = email;
+        this.passwordHash = passwordHash;
+        this.role = role;
+    }
+
+    public User(String phoneNumber, String email, String passwordHash, UserRole role) {
+        this.phoneNumber = phoneNumber;
         this.email = email;
         this.passwordHash = passwordHash;
         this.role = role;

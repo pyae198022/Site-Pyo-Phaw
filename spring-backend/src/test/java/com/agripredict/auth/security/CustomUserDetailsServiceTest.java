@@ -15,7 +15,9 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -25,6 +27,7 @@ class CustomUserDetailsServiceTest {
     private static final UUID USER_ID =
             UUID.fromString("11111111-2222-3333-4444-555555555555");
     private static final String EMAIL = "farmer@example.com";
+    private static final String PHONE = "+959123456789";
 
     private final UserRepository userRepository = mock(UserRepository.class);
     private final FarmerProfileRepository farmerProfileRepository = mock(FarmerProfileRepository.class);
@@ -42,6 +45,31 @@ class CustomUserDetailsServiceTest {
         assertThat(details.getUsername()).isEqualTo(EMAIL);
         assertThat(((CustomUserDetails) details).getId()).isEqualTo(USER_ID);
         verify(userRepository).findByEmailIgnoreCase("FARMER@EXAMPLE.COM");
+    }
+
+    @Test
+    void loadsUserByPhoneNumber() {
+        User user = new User(PHONE, EMAIL, "$2a$12$abcdefghijklmnopqrstuv", UserRole.FARMER);
+        ReflectionTestUtils.setField(user, "id", USER_ID);
+        user.setStatus(UserStatus.ACTIVE);
+        when(userRepository.findByPhoneNumber(PHONE)).thenReturn(Optional.of(user));
+
+        UserDetails details = service.loadUserByUsername(PHONE);
+
+        assertThat(details).isInstanceOf(CustomUserDetails.class);
+        assertThat(details.getUsername()).isEqualTo(PHONE);
+        assertThat(((CustomUserDetails) details).getId()).isEqualTo(USER_ID);
+        verify(userRepository).findByPhoneNumber(PHONE);
+        verify(userRepository, never()).findByEmailIgnoreCase(anyString());
+    }
+
+    @Test
+    void unknownPhoneThrowsUsernameNotFound() {
+        when(userRepository.findByPhoneNumber(PHONE)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.loadUserByUsername(PHONE))
+                .isInstanceOf(UsernameNotFoundException.class)
+                .hasMessage("User not found");
     }
 
     @Test

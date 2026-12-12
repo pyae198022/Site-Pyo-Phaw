@@ -24,34 +24,45 @@ class AuthDtoValidationTest {
 
     @Test
     void acceptsValidRegistrationRequest() {
-        RegisterRequest request = new RegisterRequest("farmer@example.com", "secret123");
+        RegisterRequest request = new RegisterRequest(
+                "+959123456789", "farmer@example.com", "secret123");
 
         assertThat(VALIDATOR.validate(request)).isEmpty();
     }
 
     @Test
-    void rejectsMissingRegistrationEmail() {
-        assertThat(violatedProperties(VALIDATOR.validate(new RegisterRequest(null, "secret123"))))
-                .contains("email");
-        assertThat(violatedProperties(VALIDATOR.validate(new RegisterRequest("   ", "secret123"))))
-                .contains("email");
+    void acceptsRegistrationWithoutEmail() {
+        RegisterRequest request = new RegisterRequest("+959123456789", null, "secret123");
+
+        assertThat(VALIDATOR.validate(request)).isEmpty();
+    }
+
+    @Test
+    void rejectsMissingRegistrationPhone() {
+        assertThat(violatedProperties(VALIDATOR.validate(new RegisterRequest(null, null, "secret123"))))
+                .contains("phone");
+        assertThat(violatedProperties(VALIDATOR.validate(new RegisterRequest("   ", null, "secret123"))))
+                .contains("phone");
     }
 
     @Test
     void rejectsInvalidRegistrationEmailFormat() {
-        assertThat(violatedProperties(VALIDATOR.validate(new RegisterRequest("not-an-email", "secret123"))))
+        assertThat(violatedProperties(
+                VALIDATOR.validate(new RegisterRequest("+959123456789", "not-an-email", "secret123"))))
                 .contains("email");
     }
 
     @Test
     void rejectsMissingRegistrationPassword() {
-        assertThat(violatedProperties(VALIDATOR.validate(new RegisterRequest("farmer@example.com", null))))
+        assertThat(violatedProperties(
+                VALIDATOR.validate(new RegisterRequest("+959123456789", "farmer@example.com", null))))
                 .contains("password");
     }
 
     @Test
     void rejectsRegistrationPasswordShorterThanEightCharacters() {
-        assertThat(violatedProperties(VALIDATOR.validate(new RegisterRequest("farmer@example.com", "short12"))))
+        assertThat(violatedProperties(
+                VALIDATOR.validate(new RegisterRequest("+959123456789", null, "short12"))))
                 .contains("password");
     }
 
@@ -61,7 +72,7 @@ class AuthDtoValidationTest {
         assertThat(password.getBytes(StandardCharsets.UTF_8)).hasSize(72);
         assertThat(password).hasSize(36);
 
-        assertThat(VALIDATOR.validate(new RegisterRequest("farmer@example.com", password))).isEmpty();
+        assertThat(VALIDATOR.validate(new RegisterRequest("+959123456789", null, password))).isEmpty();
     }
 
     @Test
@@ -71,7 +82,7 @@ class AuthDtoValidationTest {
         assertThat(password).hasSize(37);
 
         Set<ConstraintViolation<RegisterRequest>> violations =
-                VALIDATOR.validate(new RegisterRequest("farmer@example.com", password));
+                VALIDATOR.validate(new RegisterRequest("+959123456789", null, password));
 
         assertThat(violatedProperties(violations)).contains("password");
         assertThat(violations).anyMatch(v -> v.getMessage().contains("72 UTF-8 bytes"));
@@ -81,22 +92,32 @@ class AuthDtoValidationTest {
     void rejectsAsciiPasswordExceeding72BytesEvenWhenOnly73Characters() {
         String password = "a".repeat(73);
 
-        assertThat(violatedProperties(VALIDATOR.validate(new RegisterRequest("farmer@example.com", password))))
+        assertThat(violatedProperties(
+                VALIDATOR.validate(new RegisterRequest("+959123456789", null, password))))
                 .contains("password");
     }
 
     @Test
     void loginAcceptsShortButPresentPassword() {
-        LoginRequest request = new LoginRequest("farmer@example.com", "short");
+        LoginRequest request = new LoginRequest("+959123456789", "short");
 
         assertThat(VALIDATOR.validate(request)).isEmpty();
     }
 
     @Test
-    void loginRejectsMissingPasswordAndInvalidEmail() {
-        assertThat(violatedProperties(VALIDATOR.validate(new LoginRequest("farmer@example.com", null))))
+    void loginAcceptsLegacyEmailIdentifier() {
+        LoginRequest request = new LoginRequest("farmer@example.com", "secret123");
+
+        assertThat(VALIDATOR.validate(request)).isEmpty();
+    }
+
+    @Test
+    void loginRejectsMissingPasswordAndPhone() {
+        assertThat(violatedProperties(VALIDATOR.validate(new LoginRequest("+959123456789", null))))
                 .contains("password");
-        assertThat(violatedProperties(VALIDATOR.validate(new LoginRequest("not-an-email", "secret123"))))
-                .contains("email");
+        assertThat(violatedProperties(VALIDATOR.validate(new LoginRequest(null, "secret123"))))
+                .contains("phone");
+        assertThat(violatedProperties(VALIDATOR.validate(new LoginRequest("   ", "secret123"))))
+                .contains("phone");
     }
 }

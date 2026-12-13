@@ -39,7 +39,7 @@ services:
       # Internal ML URL — Render private services are not used on free tier,
       # so this is the public https URL of agri-ml-api.
       - key: AGRI_PREDICT_ML_SERVICE_URL
-        value: https://YOUR_ML_SERVICE.onrender.com/api
+        value: https://agri-ml-api-amhu.onrender.com/api
       # Cold-start tolerant timeouts (spin-up ~1 min + 537 MB model download).
       - key: AGRI_PREDICT_ML_CONNECT_TIMEOUT_SECONDS
         value: "150"

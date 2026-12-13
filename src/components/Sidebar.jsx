@@ -7,6 +7,8 @@ import {
   CalendarDays,
   LogOut,
   MapPin,
+  Newspaper,
+  BookOpen,
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { BrandMark } from './BrandArt';
@@ -21,6 +23,8 @@ export default function Sidebar({ activePage, onNavigate, onLogout, user }) {
     { id: 'cropType', label: t.navFull.cropType, icon: Sprout },
     { id: 'cropYield', label: t.navFull.cropYield, icon: Wheat },
     { id: 'farmTools', label: t.navFull.farmTools, icon: CalendarDays },
+    { id: 'news', label: t.navFull.news, icon: Newspaper },
+    { id: 'cropGuides', label: t.navFull.cropGuides, icon: BookOpen },
     { id: 'predictionHistory', label: t.navFull.predictionHistory, icon: History },
   ];
 

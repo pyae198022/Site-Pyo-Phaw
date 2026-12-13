@@ -107,6 +107,10 @@ public class Crop {
         return id;
     }
 
+    public UUID getCategoryId() {
+        return categoryId;
+    }
+
     public String getName() {
         return name;
     }

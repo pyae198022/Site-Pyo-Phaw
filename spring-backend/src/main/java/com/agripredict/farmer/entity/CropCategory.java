@@ -48,4 +48,8 @@ public class CropCategory {
         this.description = description;
         this.status = status;
     }
+
+    public UUID getId() {
+        return id;
+    }
 }

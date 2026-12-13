@@ -14,12 +14,16 @@ import ProfileCompletion from './components/onboarding/ProfileCompletion';
 import FirstFarm from './components/onboarding/FirstFarm';
 import FarmTools from './components/FarmTools';
 import MyFarms from './components/MyFarms';
+import NewsPage from './components/NewsPage';
+import CropGuidesPage from './components/CropGuidesPage';
+import CropGuideDetailPage from './components/CropGuideDetailPage';
 import {
   LayoutDashboard,
   Sprout,
   Wheat,
   CalendarDays,
   LogOut,
+  Newspaper,
 } from 'lucide-react';
 
 const PAGES = {
@@ -29,6 +33,9 @@ const PAGES = {
   cropYield: 'cropYield',
   predictionHistory: 'predictionHistory',
   farmTools: 'farmTools',
+  news: 'news',
+  cropGuides: 'cropGuides',
+  cropGuideDetail: 'cropGuideDetail',
   profileCompletion: 'profileCompletion',
   firstFarm: 'firstFarm',
   login: 'login',
@@ -38,6 +45,7 @@ const PAGES = {
 function App() {
   const [activePage, setActivePage] = useState(PAGES.dashboard);
   const [preselectedCrop, setPreselectedCrop] = useState(null);
+  const [selectedGuideId, setSelectedGuideId] = useState(null);
   const [onboardingChecked, setOnboardingChecked] = useState(false);
   const mainRef = useRef(null);
   const { user, token, isAuthenticated, logout } = useAuth();
@@ -46,6 +54,9 @@ function App() {
   const navigate = (page, options = {}) => {
     if (options.cropType) {
       setPreselectedCrop(options.cropType);
+    }
+    if (options.guideId) {
+      setSelectedGuideId(options.guideId);
     }
     setActivePage(page);
   };
@@ -115,6 +126,9 @@ function App() {
     cropYield: { title: t.navFull.cropYield },
     predictionHistory: { title: t.navFull.predictionHistory },
     farmTools: { title: t.navFull.farmTools },
+    news: { title: t.navFull.news },
+    cropGuides: { title: t.navFull.cropGuides },
+    cropGuideDetail: { title: t.cropGuides.pageTitle },
     profileCompletion: { title: t.navFull.profileCompletion },
     firstFarm: { title: t.navFull.firstFarm },
   };
@@ -137,6 +151,22 @@ function App() {
         return <PredictionHistory />;
       case PAGES.farmTools:
         return <FarmTools />;
+      case PAGES.news:
+        return <NewsPage />;
+      case PAGES.cropGuides:
+        return (
+          <CropGuidesPage
+            onOpenGuide={(id) => navigate(PAGES.cropGuideDetail, { guideId: id })}
+          />
+        );
+      case PAGES.cropGuideDetail:
+        return (
+          <CropGuideDetailPage
+            key={selectedGuideId || 'none'}
+            guideId={selectedGuideId}
+            onBack={() => navigate(PAGES.cropGuides)}
+          />
+        );
       case PAGES.profileCompletion:
         return <ProfileCompletion onComplete={() => checkOnboardingState()} />;
       case PAGES.firstFarm:
@@ -200,6 +230,7 @@ function App() {
     { id: PAGES.cropType, label: t.nav.cropType, icon: Sprout },
     { id: PAGES.cropYield, label: t.nav.cropYield, icon: Wheat },
     { id: PAGES.farmTools, label: t.nav.farmTools, icon: CalendarDays },
+    { id: PAGES.news, label: t.nav.news, icon: Newspaper },
   ];
 
   return (
@@ -255,7 +286,7 @@ function App() {
           aria-label="Mobile navigation"
           className="lg:hidden fixed inset-x-0 bottom-0 z-40 border-t border-[#e4e1d8] bg-white/95 backdrop-blur-md bottom-nav-safe pt-1"
         >
-          <ul className="grid grid-cols-4 max-w-lg mx-auto">
+          <ul className="grid grid-cols-5 max-w-lg mx-auto">
             {mobileNavItems.map(({ id, label, icon: Icon }) => {
               const active = activePage === id;
               return (

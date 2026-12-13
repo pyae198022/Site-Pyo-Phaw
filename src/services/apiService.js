@@ -486,3 +486,70 @@ export async function updateFarmCropStatus(id, newStatus) {
     method: 'PATCH',
   }, true);
 }
+
+// ─── Cultivation Guides (Spring Boot) ───────────────────────────────────────
+
+/** Active OFFICIAL crops — used for the guide list crop filter. */
+export async function fetchCrops() {
+  return request('/api/v1/crops', {}, true);
+}
+
+/**
+ * The signed-in farmer's own crops: planting crops (PLANNED/GROWING on
+ * their farms) plus active profile (custom) crops. Powers the
+ * personalized "my crops" section of the guides page.
+ */
+export async function fetchMyCrops() {
+  return request('/api/v1/my/crops', {}, true);
+}
+
+/**
+ * Paged, published-only cultivation guide search.
+ * Server localizes text Myanmar-first (lang=my default) with English fallback.
+ * `cropIds` (array) restricts results to a set of crops — used for the
+ * personalized "guides for my crops" section.
+ */
+export async function fetchCropGuides({
+  page = 0,
+  size = 10,
+  search = '',
+  cropId = '',
+  season = '',
+  regionId = '',
+  lang = 'my',
+  cropIds = null,
+} = {}) {
+  const params = new URLSearchParams();
+  params.set('page', String(page));
+  params.set('size', String(size));
+  params.set('lang', lang);
+  if (search) params.set('search', search);
+  if (cropId) params.set('cropId', cropId);
+  if (season) params.set('season', season);
+  if (regionId) params.set('regionId', regionId);
+  if (Array.isArray(cropIds) && cropIds.length > 0) {
+    params.set('cropIds', cropIds.join(','));
+  }
+  return request(`/api/v1/crop-guides?${params.toString()}`, {}, true);
+}
+
+/** Full guide detail (overview, stages, calendar, fertilizers, pests, media, sources). */
+export async function fetchCropGuide(guideId, lang = 'my') {
+  return request(`/api/v1/crop-guides/${guideId}?lang=${encodeURIComponent(lang)}`, {}, true);
+}
+
+export async function fetchCropGuideStages(guideId, lang = 'my') {
+  return request(`/api/v1/crop-guides/${guideId}/stages?lang=${encodeURIComponent(lang)}`, {}, true);
+}
+
+export async function fetchCropGuideCalendar(guideId, lang = 'my') {
+  return request(`/api/v1/crop-guides/${guideId}/calendar?lang=${encodeURIComponent(lang)}`, {}, true);
+}
+
+export async function fetchCropGuidePests(guideId, lang = 'my') {
+  return request(`/api/v1/crop-guides/${guideId}/pests?lang=${encodeURIComponent(lang)}`, {}, true);
+}
+
+export async function fetchCropGuideFertilizers(guideId, lang = 'my') {
+  return request(`/api/v1/crop-guides/${guideId}/fertilizers?lang=${encodeURIComponent(lang)}`, {}, true);
+}

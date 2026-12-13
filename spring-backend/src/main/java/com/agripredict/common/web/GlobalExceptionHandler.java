@@ -13,6 +13,9 @@ import com.agripredict.farmer.exception.FarmerProfileNotFoundException;
 import com.agripredict.farmer.exception.PredictionConflictException;
 import com.agripredict.farmer.exception.TownshipNotActiveException;
 import com.agripredict.farmer.exception.TownshipNotFoundException;
+import com.agripredict.guide.exception.CropGuideNotFoundException;
+import com.agripredict.guide.exception.CropGuideValidationException;
+import com.agripredict.location.exception.RegionNotFoundException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -165,6 +168,30 @@ public class GlobalExceptionHandler {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(
                 HttpStatus.CONFLICT, ex.getMessage());
         problem.setTitle("Prediction conflict");
+        return problem;
+    }
+
+    @ExceptionHandler(CropGuideNotFoundException.class)
+    public ProblemDetail handleCropGuideNotFound(CropGuideNotFoundException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.NOT_FOUND, ex.getMessage());
+        problem.setTitle("Crop guide not found");
+        return problem;
+    }
+
+    @ExceptionHandler(RegionNotFoundException.class)
+    public ProblemDetail handleRegionNotFound(RegionNotFoundException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.NOT_FOUND, ex.getMessage());
+        problem.setTitle("Region not found");
+        return problem;
+    }
+
+    @ExceptionHandler(CropGuideValidationException.class)
+    public ProblemDetail handleCropGuideValidation(CropGuideValidationException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.BAD_REQUEST, ex.getMessage());
+        problem.setTitle("Invalid crop guide request");
         return problem;
     }
 }

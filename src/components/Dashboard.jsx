@@ -33,6 +33,8 @@ import {
   getWeatherTodoItems,
 } from '../services/weatherTaskRecommendations';
 import { InfoBanner } from './PageHeader';
+import { NewsCardPreview } from './NewsPage';
+import { GuidesCardPreview } from './CropGuidesPage';
 
 const WEATHER_URL = 'https://api.open-meteo.com/v1/forecast';
 const GUIDE_KEY = 'site-pyo-phaw-guide-dismissed';
@@ -523,6 +525,10 @@ export default function Dashboard({ onNavigate }) {
         user={user}
         onNavigate={onNavigate}
       />
+
+      <NewsCardPreview onNavigate={onNavigate} />
+
+      <GuidesCardPreview onNavigate={onNavigate} />
 
       <section aria-label={t.dashboard.actionsHeading} className="space-y-3">
         <div>

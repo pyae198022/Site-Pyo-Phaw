@@ -17,6 +17,11 @@ public interface FarmCropRepository extends JpaRepository<FarmCrop, UUID> {
 
     List<FarmCrop> findByFarm_IdAndStatus(UUID farmId, FarmCropStatus status);
 
+    /** All planting-status rows across a set of farms (used by "my crops"). */
+    List<FarmCrop> findByFarm_IdInAndStatusIn(
+            java.util.Collection<UUID> farmIds,
+            java.util.Collection<FarmCropStatus> statuses);
+
     List<FarmCrop> findByCrop_Id(UUID cropId);
 
     List<FarmCrop> findByCrop_IdAndStatus(UUID cropId, FarmCropStatus status);

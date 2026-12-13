@@ -32,6 +32,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 
 from app.api.predict import router as predict_router
+from app.api.news import router as news_router
 from app.services.model_downloader import initialize_models
 
 logging.basicConfig(
@@ -98,3 +99,4 @@ app.add_middleware(
 # ─── Routes ──────────────────────────────────────────────────────────────────
 
 app.include_router(predict_router, prefix="/api")
+app.include_router(news_router, prefix="/api")

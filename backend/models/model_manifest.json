@@ -5,20 +5,20 @@
   "artifacts": [
     {
       "relative_path": "crop_type/feature_engineering.joblib",
-      "sha256": "b1792a2c3494349297beec1a83a54aff5abfebf33a2e1762fdca215e2d7a26b0",
-      "size_bytes": 455336723,
-      "description": "Crop type feature engineering model (434MB)"
+      "sha256": "87e588181e9534aa0bc3cd585154430300163829f35a3638f7ec7b7166d9b6a1",
+      "size_bytes": 106635315,
+      "description": "Crop type feature engineering model (101MB, RAM-optimized)"
     },
     {
       "relative_path": "crop_type/feature_engineering_metrics.json",
-      "sha256": "bcd7e7fa3f07c7705d2486dc8433e47ed153ce3a368c01e665cb20906c8f1b60",
+      "sha256": "9e68d8f6072a0d399139f1ffde8c80fa6d8f8b90149d3e664cb7bd155e99371b",
       "size_bytes": 1171,
       "description": "Crop type feature engineering metrics"
     },
     {
       "relative_path": "crop_type/feature_engineering_preprocessor.joblib",
-      "sha256": "90d6aeea948709f6fb173dff311c3993a6ab3c715390e22a8903e563f1eff0e9",
-      "size_bytes": 4094,
+      "sha256": "9e81c729d997462de8fd24e1ba44e8af174f671efaad7fbc30d5dc9128699967",
+      "size_bytes": 4330,
       "description": "Crop type feature engineering preprocessor"
     },
     {
@@ -41,7 +41,7 @@
     },
     {
       "relative_path": "model_registry.json",
-      "sha256": "9930c598320341a395bb9c514a8186841c9793a8cf86ee7da6211d0d3d1e3505",
+      "sha256": "64a7ef54ed65ff6114dc5326dd04d7b458391f3bb493deb3f573cee2e29aae4f",
       "size_bytes": 14988,
       "description": "Model registry configuration"
     },
@@ -64,7 +64,7 @@
       "description": "Yield level feature engineering preprocessor"
     }
   ],
-  "total_size_bytes": 562742571,
-  "total_size_mb": 1173.7,
-  "generated_at": "2026-09-12"
+  "total_size_bytes": 214041399,
+  "total_size_mb": 204.1,
+  "generated_at": "2026-12-13T14:42:32Z"
 }

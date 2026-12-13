@@ -1,5 +1,7 @@
+# $PORT is injected by Render (free web services bind to $PORT, default 10000);
+# local development keeps the 8080 default.
 server:
-  port: 8080
+  port: ${PORT:8080}
 
 spring:
   application:
@@ -14,7 +16,7 @@ spring:
     username: ${AGRI_PREDICT_DB_USERNAME:sait_pyo_phaw}
     password: ${AGRI_PREDICT_DB_PASSWORD:}
     hikari:
-      maximum-pool-size: 10
+      maximum-pool-size: ${AGRI_PREDICT_DB_POOL_SIZE:10}
 
   # Flyway — schema is managed exclusively by versioned migrations.
   flyway:
@@ -58,6 +60,11 @@ agripredict:
     # Internal FastAPI ML service. All routes are mounted under /api
     # (see backend/app/main.py: app.include_router(predict_router, prefix="/api")).
     service-url: ${AGRI_PREDICT_ML_SERVICE_URL:http://localhost:8000/api}
+    # Timeouts for Spring -> ML calls. On Render the ML service may be cold
+    # (spin-up + model download), so the deployed values are raised via env:
+    # AGRI_PREDICT_ML_CONNECT_TIMEOUT_SECONDS / AGRI_PREDICT_ML_TIMEOUT_SECONDS.
+    timeout-seconds: ${AGRI_PREDICT_ML_TIMEOUT_SECONDS:30}
+    connect-timeout-seconds: ${AGRI_PREDICT_ML_CONNECT_TIMEOUT_SECONDS:10}
   jwt:
     secret: ${AGRI_PREDICT_JWT_SECRET}
     expiration-minutes: ${AGRI_PREDICT_JWT_EXPIRATION_MINUTES:30}

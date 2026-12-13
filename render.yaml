@@ -1,0 +1,84 @@
+# Agri Predict — Render Blueprint (free tier ×2) + notes for Vercel/Neon.
+#
+# Apply: Render → New → Blueprint → connect this repo.
+# Two free web services:
+#   agri-spring-api  (Docker, spring-backend/)  — REST API + Flyway migrations
+#   agri-ml-api      (python, backend/)         — FastAPI predictions + news
+#
+# Placeholders to replace BEFORE applying (see DEPLOYMENT.md):
+#   YOUR_ML_SERVICE         → the Render service name of agri-ml-api
+#   YOUR_VERCEL_APP         → your Vercel app URL, e.g. site-pyo-phaw-xxx.vercel.app
+#   Neon values below are sync:false — set them in the Render dashboard.
+
+services:
+  # ── Spring Boot REST API ───────────────────────────────────────────────────
+  - type: web
+    name: agri-spring-api
+    runtime: docker
+    plan: free
+    rootDir: spring-backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /actuator/health
+    envVars:
+      # PostgreSQL — provisioned manually on Neon (free). Flyway applies all
+      # migrations V1..V23 automatically on first boot against an empty DB.
+      - key: AGRI_PREDICT_DB_URL
+        sync: false   # jdbc:postgresql://<host>/<db>?sslmode=require
+      - key: AGRI_PREDICT_DB_USERNAME
+        sync: false
+      - key: AGRI_PREDICT_DB_PASSWORD
+        sync: false
+      # Base64 secret, must decode to >= 32 bytes. Generate locally:
+      #   openssl rand -base64 48
+      - key: AGRI_PREDICT_JWT_SECRET
+        sync: false
+      # Browser origin of the Vercel frontend (defence in depth; the frontend
+      # normally reaches this API through the Vercel rewrite, same-origin).
+      - key: AGRI_PREDICT_CORS_ALLOWED_ORIGINS
+        value: https://YOUR_VERCEL_APP.vercel.app
+      # Internal ML URL — Render private services are not used on free tier,
+      # so this is the public https URL of agri-ml-api.
+      - key: AGRI_PREDICT_ML_SERVICE_URL
+        value: https://YOUR_ML_SERVICE.onrender.com/api
+      # Cold-start tolerant timeouts (spin-up ~1 min + 537 MB model download).
+      - key: AGRI_PREDICT_ML_CONNECT_TIMEOUT_SECONDS
+        value: "150"
+      - key: AGRI_PREDICT_ML_TIMEOUT_SECONDS
+        value: "300"
+      # Keep the connection pool small inside the 512 MB free instance.
+      - key: AGRI_PREDICT_DB_POOL_SIZE
+        value: "5"
+      # Login/register rate limit per IP per minute (AuthRateLimitFilter).
+      - key: AGRI_PREDICT_AUTH_RATE_LIMIT_PER_MINUTE
+        value: "15"
+
+  # ── FastAPI ML + news service ─────────────────────────────────────────────
+  - type: web
+    name: agri-ml-api
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install --no-cache-dir -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      # Drops localhost origins from CORS (see backend/app/main.py).
+      - key: APP_ENV
+        value: production
+      # Backblaze B2 — model artifacts are re-downloaded on every cold start
+      # (537 MB total; the crop-type model needs ~800 MB RAM and will OOM on
+      # the 512 MB free instance — see DEPLOYMENT.md).
+      - key: B2_ENDPOINT_URL
+        sync: false
+      - key: B2_ACCESS_KEY_ID
+        sync: false
+      - key: B2_SECRET_ACCESS_KEY
+        sync: false
+      - key: B2_BUCKET_NAME
+        sync: false
+      - key: B2_REGION
+        sync: false
+      # Optional: only needed if the frontend ever calls this service
+      # cross-origin (it does not — Vercel rewrites keep it same-origin).
+      - key: FRONTEND_ORIGIN
+        sync: false

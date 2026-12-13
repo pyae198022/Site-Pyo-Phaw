@@ -32,6 +32,7 @@ import {
   getTaskWeatherStatus,
   getWeatherTodoItems,
 } from '../services/weatherTaskRecommendations';
+import { getConditionTheme, getTemperatureTheme } from '../services/weatherTheme';
 import { InfoBanner } from './PageHeader';
 import { NewsCardPreview } from './NewsPage';
 import { GuidesCardPreview } from './CropGuidesPage';
@@ -180,15 +181,23 @@ function WeatherCard({ token, weather, onWeatherLoaded }) {
 
   const current = weather?.current;
   const displayLocation = location || t.dashboard.weatherLocationDefault;
+  const heat = getTemperatureTheme(current?.temperature_2m);
+  const condition = getConditionTheme(current?.weather_code, current?.is_day ?? true);
+  const heatLabels = {
+    cold: t.dashboard.tempCold,
+    mild: t.dashboard.tempMild,
+    warm: t.dashboard.tempWarm,
+    hot: t.dashboard.tempHot,
+  };
 
   return (
     <section
-      className="rounded-2xl bg-[#163f2e] text-white shadow-[0_14px_34px_-14px_rgba(20,52,38,0.42)] p-5 sm:p-6 space-y-5"
+      className="rounded-2xl bg-forest-900 text-white shadow-[var(--shadow-elevated)] p-5 sm:p-6 space-y-5"
       aria-labelledby="weather-title"
     >
       <div className="flex items-center justify-between gap-4">
         <div className="min-w-0">
-          <p className="text-xs font-medium text-[#b9d3c3]">{t.dashboard.weatherLabel}</p>
+          <p className="text-xs font-medium text-forest-200">{t.dashboard.weatherLabel}</p>
           <h2 id="weather-title" className="text-lg font-bold text-white truncate">
             {displayLocation}
           </h2>
@@ -211,23 +220,36 @@ function WeatherCard({ token, weather, onWeatherLoaded }) {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-3.5">
               {current.is_day ? (
-                <Sun size={40} className="text-[#f3c15b] shrink-0" aria-hidden="true" />
+                <Sun size={40} className="shrink-0" style={{ color: condition.color }} aria-hidden="true" />
               ) : (
-                <CloudSun size={40} className="text-[#f3c15b] shrink-0" aria-hidden="true" />
+                <CloudSun size={40} className="shrink-0" style={{ color: condition.color }} aria-hidden="true" />
               )}
               <div>
-                <p className="text-4xl font-bold tracking-tight tabular-nums leading-none">
-                  {Math.round(current.temperature_2m)}°C
-                </p>
-                <p className="mt-1 text-sm text-[#d6e9dc]">
+                <div className="flex items-center gap-2.5">
+                  <p
+                    className="text-4xl font-bold tracking-tight tabular-nums leading-none"
+                    style={{ color: heat.color }}
+                  >
+                    {Math.round(current.temperature_2m)}°C
+                  </p>
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-xs font-semibold text-white/90">
+                    <span
+                      className="h-2 w-2 shrink-0 rounded-full"
+                      style={{ backgroundColor: heat.color }}
+                      aria-hidden="true"
+                    />
+                    {heatLabels[heat.key]}
+                  </span>
+                </div>
+                <p className="mt-1.5 text-sm text-forest-100">
                   {getWeatherDescription(current.weather_code, lang)}
                 </p>
               </div>
             </div>
 
-            <dl className="grid grid-cols-3 gap-3 sm:gap-6 rounded-xl bg-white/8 px-3 py-3 border border-white/10">
+            <dl className="grid grid-cols-3 gap-3 sm:gap-6 rounded-xl bg-white/10 px-3 py-3 border border-white/15">
               <div>
-                <dt className="text-sm text-[#d6e9dc] flex items-center gap-1">
+                <dt className="text-sm text-forest-100 flex items-center gap-1">
                   <Droplets size={14} aria-hidden="true" />
                   <span>{t.dashboard.humidity}</span>
                 </dt>
@@ -236,8 +258,14 @@ function WeatherCard({ token, weather, onWeatherLoaded }) {
                 </dd>
               </div>
               <div>
-                <dt className="text-sm text-[#d6e9dc] flex items-center gap-1">
-                  <CloudRain size={14} aria-hidden="true" />
+                <dt className="text-sm text-forest-100 flex items-center gap-1">
+                  <CloudRain
+                    size={14}
+                    aria-hidden="true"
+                    style={
+                      current.precipitation > 0 ? { color: 'var(--color-cond-rain)' } : undefined
+                    }
+                  />
                   <span>{t.dashboard.rain}</span>
                 </dt>
                 <dd className="text-sm font-bold tabular-nums mt-0.5">
@@ -245,7 +273,7 @@ function WeatherCard({ token, weather, onWeatherLoaded }) {
                 </dd>
               </div>
               <div>
-                <dt className="text-sm text-[#d6e9dc] flex items-center gap-1">
+                <dt className="text-sm text-forest-100 flex items-center gap-1">
                   <Wind size={14} aria-hidden="true" />
                   <span>{t.dashboard.wind}</span>
                 </dt>
@@ -256,37 +284,47 @@ function WeatherCard({ token, weather, onWeatherLoaded }) {
             </dl>
           </div>
 
-          <div className="grid grid-cols-3 gap-2.5 pt-4 border-t border-white/12">
-            {weather.daily.time.map((date, index) => (
-              <div
-                key={date}
-                className="rounded-xl bg-white/7 px-3 py-2 text-center border border-white/8"
-              >
-                <p className="text-xs font-medium text-[#b9d3c3]">
-                  {index === 0 ? t.dashboard.today : getShortWeekday(date, lang)}
-                </p>
-                <p className="mt-0.5 text-sm font-bold tabular-nums">
-                  {Math.round(weather.daily.temperature_2m_max[index])}°{' '}
-                  <span className="text-xs font-normal text-white/65">
-                    / {Math.round(weather.daily.temperature_2m_min[index])}°
-                  </span>
-                </p>
-                <p className="mt-0.5 text-xs text-[#cde0d4] tabular-nums leading-snug">
-                  {t.dashboard.rainChance} {weather.daily.precipitation_probability_max[index]}%
-                </p>
-              </div>
-            ))}
+          <div className="grid grid-cols-3 gap-2.5 pt-4 border-t border-white/15">
+            {weather.daily.time.map((date, index) => {
+              const dayHeat = getTemperatureTheme(weather.daily.temperature_2m_max[index]);
+              const rainChance = weather.daily.precipitation_probability_max[index];
+              return (
+                <div
+                  key={date}
+                  className="rounded-xl bg-white/10 px-3 py-2 text-center border border-white/15"
+                >
+                  <p className="text-xs font-medium text-forest-200">
+                    {index === 0 ? t.dashboard.today : getShortWeekday(date, lang)}
+                  </p>
+                  <p
+                    className="mt-0.5 text-sm font-bold tabular-nums"
+                    style={{ color: dayHeat.color }}
+                  >
+                    {Math.round(weather.daily.temperature_2m_max[index])}°{' '}
+                    <span className="text-xs font-normal text-white/70">
+                      / {Math.round(weather.daily.temperature_2m_min[index])}°
+                    </span>
+                  </p>
+                  <p
+                    className="mt-0.5 text-xs tabular-nums leading-snug text-forest-200"
+                    style={rainChance >= 60 ? { color: 'var(--color-cond-rain)' } : undefined}
+                  >
+                    {t.dashboard.rainChance} {rainChance}%
+                  </p>
+                </div>
+              );
+            })}
           </div>
         </>
       ) : (
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-1">
           <div className="flex items-center gap-2.5">
             {status === 'error' ? (
-              <AlertCircle className="shrink-0 text-[#f3c15b]" size={19} aria-hidden="true" />
+              <AlertCircle className="shrink-0 text-harvest-300" size={19} aria-hidden="true" />
             ) : (
-              <CloudSun className="shrink-0 text-[#f3c15b]" size={19} aria-hidden="true" />
+              <CloudSun className="shrink-0 text-harvest-300" size={19} aria-hidden="true" />
             )}
-            <p className="text-sm font-medium text-[#d6e9dc]">
+            <p className="text-sm font-medium text-forest-100">
               {status === 'loading'
                 ? t.dashboard.checkingWeather
                 : status === 'error'

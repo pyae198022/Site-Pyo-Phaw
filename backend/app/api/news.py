@@ -32,6 +32,8 @@ MEI_CSV_URL = "https://www.myanmareconomicinsights.com/api/data?format=csv"
 USER_AGENT = "SitePyoPhaw/1.0 (+news-aggregator)"
 CACHE_TTL_SECONDS = 15 * 60
 HTTP_TIMEOUT_SECONDS = 12
+# Hard cap on downloaded bodies so a misbehaving source cannot exhaust memory.
+MAX_HTTP_BYTES = 5 * 1024 * 1024
 
 # Price rows worth showing to farmers (matched against `key` and `label`).
 PRICE_KEY_ALLOW = {
@@ -63,7 +65,10 @@ _cache: dict[str, Any] = {"at": 0.0, "data": None}
 def _http_get(url: str) -> bytes:
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     with urllib.request.urlopen(req, timeout=HTTP_TIMEOUT_SECONDS) as resp:
-        return resp.read()
+        data = resp.read(MAX_HTTP_BYTES + 1)
+        if len(data) > MAX_HTTP_BYTES:
+            raise ValueError(f"Response from {url} exceeds {MAX_HTTP_BYTES} bytes")
+        return data
 
 
 def _strip_html(text: str) -> str:

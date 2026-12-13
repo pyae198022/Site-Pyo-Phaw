@@ -4,6 +4,7 @@ import com.agripredict.farmer.config.MlServiceProperties;
 import com.agripredict.farmer.dto.*;
 import jakarta.annotation.PostConstruct;
 import org.springframework.http.*;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
@@ -19,7 +20,12 @@ public class FastApiMlPredictionClient implements MlPredictionClient {
 
     public FastApiMlPredictionClient(MlServiceProperties properties) {
         this.properties = properties;
-        this.restTemplate = new RestTemplate();
+        // Wire the configured timeouts: without them RestTemplate waits forever,
+        // which would pin a servlet thread when the ML service is cold-starting.
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(Duration.ofSeconds(properties.getConnectTimeoutSeconds()));
+        factory.setReadTimeout(Duration.ofSeconds(properties.getTimeoutSeconds()));
+        this.restTemplate = new RestTemplate(factory);
     }
 
     @PostConstruct

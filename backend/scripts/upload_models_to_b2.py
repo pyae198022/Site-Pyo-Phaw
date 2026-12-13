@@ -361,7 +361,7 @@ def main():
     logger.info("Add these environment variables to your Render deployment:")
     logger.info("")
     logger.info(f"B2_ENDPOINT_URL={B2_ENDPOINT_URL}")
-    logger.info(f"B2_ACCESS_KEY_ID={B2_ACCESS_KEY_ID}")
+    logger.info(f"B2_ACCESS_KEY_ID={B2_ACCESS_KEY_ID[:4]}...{B2_ACCESS_KEY_ID[-4:] if len(B2_ACCESS_KEY_ID) > 8 else ''}")
     logger.info(f"B2_SECRET_ACCESS_KEY=[your_secret_key]")
     logger.info(f"B2_BUCKET_NAME={B2_BUCKET_NAME}")
     if B2_REGION:

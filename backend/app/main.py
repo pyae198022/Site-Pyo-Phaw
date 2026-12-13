@@ -63,7 +63,7 @@ app = FastAPI(
     version="1.0.0",
 )
 
-# ─── CORS — localhost dev + configured production origins ────────────────────
+# ─── CORS — configured origins only in production, localhost dev otherwise ──
 
 LOCAL_DEV_ORIGINS = [
     "http://localhost:5173",
@@ -85,8 +85,14 @@ def _parse_frontend_origins() -> list[str]:
     return origins
 
 
-ALLOWED_ORIGINS = LOCAL_DEV_ORIGINS + _parse_frontend_origins()
-logger.info("CORS allowed origins: %s", ALLOWED_ORIGINS)
+# Localhost origins are development conveniences only: when APP_ENV=production
+# (set in render.yaml) they are dropped and only FRONTEND_ORIGIN is honoured.
+IS_PRODUCTION = os.environ.get("APP_ENV", "development").strip().lower() == "production"
+ALLOWED_ORIGINS = (
+    _parse_frontend_origins() if IS_PRODUCTION
+    else LOCAL_DEV_ORIGINS + _parse_frontend_origins()
+)
+logger.info("CORS allowed origins: %s (production=%s)", ALLOWED_ORIGINS, IS_PRODUCTION)
 
 app.add_middleware(
     CORSMiddleware,

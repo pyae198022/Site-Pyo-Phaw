@@ -53,6 +53,20 @@
   --color-soil-900: #5b3b30;
   --color-soil-950: #311e18;
 
+  /* ── Weather / Temperature accents ────────
+     Tuned for contrast on the forest-900 weather card (all ≥ 4.5:1). */
+  --color-temp-cold: #93c5fd;
+  --color-temp-mild: #86efac;
+  --color-temp-warm: #edc071;
+  --color-temp-hot: #fca5a5;
+
+  --color-cond-clear: #edc071;
+  --color-cond-night: #a5b4fc;
+  --color-cond-rain: #7dd3fc;
+  --color-cond-storm: #fbbf24;
+  --color-cond-snow: #e0f2fe;
+  --color-cond-cloud: #cbd5e1;
+
   /* ── Fonts ──────────────────────────────── */
   --font-sans: 'Inter', 'Noto Sans Myanmar', 'Pyidaungsu', 'Myanmar Text', system-ui, -apple-system, sans-serif;
 }

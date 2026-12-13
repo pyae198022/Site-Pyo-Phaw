@@ -1,5 +1,6 @@
 package com.agripredict.config;
 
+import com.agripredict.auth.security.AuthRateLimitFilter;
 import com.agripredict.auth.security.CustomUserDetailsService;
 import com.agripredict.auth.security.JwtAuthenticationFilter;
 import com.agripredict.auth.security.JwtService;
@@ -34,14 +35,17 @@ public class SecurityConfig {
 
     private final String allowedOrigins;
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
+    private final AuthRateLimitFilter authRateLimitFilter;
 
     public SecurityConfig(
             @Value("${agripredict.cors.allowed-origins}") String allowedOrigins,
             JwtService jwtService,
-            CustomUserDetailsService userDetailsService) {
+            CustomUserDetailsService userDetailsService,
+            AuthRateLimitFilter authRateLimitFilter) {
         this.allowedOrigins = allowedOrigins;
         this.jwtAuthenticationFilter =
                 new JwtAuthenticationFilter(jwtService, userDetailsService);
+        this.authRateLimitFilter = authRateLimitFilter;
     }
 
     @Bean
@@ -74,6 +78,8 @@ public class SecurityConfig {
                 .exceptionHandling(exception -> exception
                         .authenticationEntryPoint(authenticationEntryPoint)
                         .accessDeniedHandler(accessDeniedHandler))
+                .addFilterBefore(
+                        authRateLimitFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(
                         jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
                 .authorizeHttpRequests(authorize -> authorize

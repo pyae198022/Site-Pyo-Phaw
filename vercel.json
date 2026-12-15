@@ -2,11 +2,11 @@
   "rewrites": [
     {
       "source": "/api/v1/:path*",
-      "destination": "https://YOUR_SPRING_SERVICE.onrender.com/api/v1/:path*"
+      "destination": "https://agri-spring-api.onrender.com/api/v1/:path*"
     },
     {
       "source": "/api/:path*",
-      "destination": "https://YOUR_ML_SERVICE.onrender.com/api/:path*"
+      "destination": "https://agri-ml-api-amhu.onrender.com/api/:path*"
     }
   ],
   "headers": [
